@@ -20,7 +20,7 @@ class LoginController extends Controller
         $credentials['account_status'] = 1;
 
         // Xác thực bằng dữ liệu trong bảng users
-        if (!Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials)) {
             return back()
                 ->withErrors([
                     'email' => 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.',
@@ -33,6 +33,10 @@ class LoginController extends Controller
 
         // Lấy thông tin người dùng đang đăng nhập
         $user = Auth::user();
+        $request->session()->put('demo_user', [
+            'name' => $user->name,
+            'email' => $user->email,
+        ]);
 
         // Điều hướng theo quyền
         return match ((int) $user->role) {
