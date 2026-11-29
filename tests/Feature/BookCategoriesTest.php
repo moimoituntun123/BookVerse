@@ -39,7 +39,12 @@ it('stores an admin category image and uses its filename on the home page', func
     $image = UploadedFile::fake()->createWithContent('cover.png', file_get_contents(public_path('images/categories/sach-giao-khoa.png')));
 
     $this->actingAs($admin)->get(route('admin.categories.create'))->assertOk()
-        ->assertSee('multipart/form-data');
+        ->assertSee('multipart/form-data')
+        ->assertSee('aria-label="Điều hướng quản trị"', false)
+        ->assertSee('admin-assets/navigation.js', false)
+        ->assertSee('href="'.route('admin.dashboard', ['view' => 'users']).'"', false)
+        ->assertSee('aria-current="page"', false)
+        ->assertDontSee('admin-assets/dashboard.js', false);
 
     $this->post(route('admin.categories.store'), [
         'category_code' => 'nghe-thuat',
@@ -49,6 +54,7 @@ it('stores an admin category image and uses its filename on the home page', func
     ])->assertRedirect(route('admin.categories.create'))->assertSessionHasNoErrors();
 
     $filename = DB::table('categories')->where('category_code', 'nghe-thuat')->value('image_name');
+    $this->assertDatabaseHas('admin_activity_logs', ['admin_id' => $admin->getKey(), 'action' => 'Thêm danh mục nghe-thuat']);
     expect($filename)->toBe($image->hashName());
     Storage::disk('category_images')->assertExists($filename);
 

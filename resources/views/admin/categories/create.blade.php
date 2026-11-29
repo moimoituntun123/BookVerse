@@ -1,19 +1,15 @@
-<!doctype html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Thêm danh mục sách | BookVerse</title>
-    <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}">
-</head>
-<body>
-    <main class="content" style="max-width:760px;margin:0 auto">
+@extends('admin.layout')
+@section('title', 'Thêm danh mục sách | BookVerse')
+@section('breadcrumb', 'Thêm danh mục sách')
+
+@section('content')
+    <div class="category-form-page">
         <div class="header-row">
             <div><h1 class="page-title">Thêm danh mục sách</h1></div>
-            <a class="btn" href="{{ route('admin.dashboard') }}">Về trang quản trị</a>
         </div>
 
-        <section class="card pad">
+        <section class="card pad category-form-card" aria-labelledby="category-form-title">
+            <h2 id="category-form-title" class="panel-title">Thông tin danh mục</h2>
             @if (session('success'))
                 <p class="callout" role="status">{{ session('success') }}</p>
             @endif
@@ -48,14 +44,16 @@
                             <option value="0" @selected(old('status') === '0')>Ngừng mở bán</option>
                         </select>
                     </div>
-                    <div class="form-group" style="grid-column:1 / -1">
+                    <div class="form-group category-form-description">
                         <label for="category-description" class="form-label">Mô tả</label>
                         <textarea id="category-description" class="form-control" name="description" rows="4" maxlength="5000">{{ old('description') }}</textarea>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary" style="margin-top:16px">Lưu danh mục</button>
+                <div class="category-form-actions">
+                    <a class="btn" href="{{ route('admin.dashboard') }}">Hủy</a>
+                    <button type="submit" class="btn btn-primary">Lưu danh mục</button>
+                </div>
             </form>
         </section>
-    </main>
-</body>
-</html>
+    </div>
+@endsection

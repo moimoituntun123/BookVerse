@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminActivity;
 use App\Support\VoucherCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ class VoucherController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validateVoucher($request);
-        DB::table('vouchers')->insert($data);
+        DB::transaction(function () use ($request, $data): void {
+            DB::table('vouchers')->insert($data);
+            AdminActivity::record($request->user()->getKey(), 'Tạo voucher '.$data['voucher_code']);
+        });
 
         return response()->json(DB::table('vouchers')->where('voucher_code', $data['voucher_code'])->first(), 201);
     }
@@ -24,7 +28,11 @@ class VoucherController extends Controller
         $query = DB::table('vouchers')->where('voucher_code', $code);
         abort_unless($query->exists(), 404);
 
-        $query->update($this->validateVoucher($request, updating: true));
+        $data = $this->validateVoucher($request, updating: true);
+        DB::transaction(function () use ($request, $query, $data, $code): void {
+            $query->update($data);
+            AdminActivity::record($request->user()->getKey(), 'Cập nhật voucher '.$code);
+        });
 
         return response()->json($query->first());
     }
@@ -35,15 +43,22 @@ class VoucherController extends Controller
         $query = DB::table('vouchers')->where('voucher_code', $code);
         abort_unless($query->exists(), 404);
 
-        if ($data['status']) {
-            (clone $query)->where(fn ($query) => $query->whereNull('quantity')->orWhere('quantity', '>', 0))
-                ->where(fn ($query) => $query->whereNull('end_date')->orWhere('end_date', '>=', VoucherCatalog::today()))
-                ->update(['status' => 1]);
-        } else {
-            $query->update(['status' => 0]);
-        }
+        DB::transaction(function () use ($request, $query, $data, $code): void {
+            if ($data['status']) {
+                $changed = (clone $query)->where('status', 0)
+                    ->where(fn ($query) => $query->whereNull('quantity')->orWhere('quantity', '>', 0))
+                    ->where(fn ($query) => $query->whereNull('end_date')->orWhere('end_date', '>=', VoucherCatalog::today()))
+                    ->update(['status' => 1]);
+            } else {
+                $changed = (clone $query)->where('status', '<>', 0)->update(['status' => 0]);
+            }
 
-        VoucherCatalog::deactivateUnavailable();
+            VoucherCatalog::deactivateUnavailable();
+            if ($changed) {
+                $action = $data['status'] ? 'Bật voucher ' : 'Tạm dừng voucher ';
+                AdminActivity::record($request->user()->getKey(), $action.$code);
+            }
+        });
 
         return response()->json($query->first());
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminActivity;
 use App\Support\ShoppingCart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,9 @@ class LoginController extends Controller
         if ((int) $user->role === 1) {
             ShoppingCart::importSession($request);
         }
+        if ((int) $user->role === 3) {
+            AdminActivity::record($user->getKey(), 'Đăng nhập khu vực quản trị');
+        }
 
         $request->session()->put('demo_user', [
             'name' => $user->name,
@@ -70,10 +74,15 @@ class LoginController extends Controller
     // Đăng xuất
     public function logout(Request $request)
     {
+        $user = $request->user();
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if ($user?->getKey() && (int) $user->role === 3) {
+            AdminActivity::record($user->getKey(), 'Đăng xuất khỏi tài khoản quản trị');
+        }
 
         return redirect()->route('login');
     }

@@ -39,6 +39,8 @@ it('lets an admin save and deactivate a real voucher', function () {
         ->assertOk()->assertJsonPath('status', 0);
 
     $this->assertDatabaseHas('vouchers', ['voucher_code' => 'SAVE20', 'status' => 0, 'quantity' => 50]);
+    $this->assertDatabaseHas('admin_activity_logs', ['admin_id' => $admin->getKey(), 'action' => 'Tạo voucher SAVE20']);
+    $this->assertDatabaseHas('admin_activity_logs', ['admin_id' => $admin->getKey(), 'action' => 'Tạm dừng voucher SAVE20']);
     $this->post(route('vouchers.claim', 'SAVE20'))->assertNotFound();
 });
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminActivity;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,10 @@ class CategoryController extends Controller
         $validated['image_name'] = $imageName;
 
         try {
-            DB::table('categories')->insert($validated);
+            DB::transaction(function () use ($request, $validated): void {
+                DB::table('categories')->insert($validated);
+                AdminActivity::record($request->user()->getKey(), 'Thêm danh mục '.$validated['category_code']);
+            });
         } catch (Throwable $exception) {
             Storage::disk('category_images')->delete($imageName);
 

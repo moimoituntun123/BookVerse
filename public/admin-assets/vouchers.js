@@ -1,5 +1,4 @@
 import { $, badge, button, closeModal, esc, header, modal, money, toast } from './ui.js';
-import { log } from './audit.js';
 function dateVi(value) {
     return value ? value.split('-').reverse().join('/') : '—';
 }
@@ -103,7 +102,6 @@ async function saveVoucher(url, method, payload, onSaved) {
             vouchers[index] = voucher;
         }
         if ($('#dialog-form') === dialog) closeModal();
-        log('Cập nhật voucher ' + voucher.code, 'ticket');
         onSaved();
         toast('Đã lưu voucher.');
     } catch {

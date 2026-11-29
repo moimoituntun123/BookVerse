@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
 use App\Http\Controllers\Auth\LoginController;
@@ -86,6 +88,9 @@ Route::view('/nhan-vien', 'staff.dashboard')
 // ADMIN
 Route::prefix('admin')->name('admin.')->middleware(EnsureRole::class.':admin')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/nhat-ky', [ActivityLogController::class, 'index'])->name('activity.index');
+    Route::get('/nhat-ky/xuat', [ActivityLogController::class, 'export'])->name('activity.export');
+    Route::put('/permissions', RolePermissionController::class)->name('permissions.update');
     Route::get('/danh-muc/them', [CategoryController::class, 'create'])->name('categories.create');
     Route::post('/danh-muc', [CategoryController::class, 'store'])->name('categories.store');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
