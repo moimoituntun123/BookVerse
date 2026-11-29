@@ -12,11 +12,12 @@ use Illuminate\Notifications\Notifiable;
     'name',
     'email',
     'phone_number',
+    'address',
     'password',
     'date_of_birth',
     'avatar',
     'role',
-    'account_status'
+    'account_status',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable

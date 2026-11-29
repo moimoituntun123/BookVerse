@@ -2,8 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
@@ -14,7 +15,8 @@ class UserSeeder extends Seeder
             [
                 'name' => 'BookVerse Admin',
                 'phone_number' => '0900000001',
-                'password' => 'Admin@123',
+                'address' => 'Hà Nội',
+                'password' => Hash::make('Admin@123'),
                 'role' => 3,
                 'account_status' => 1,
             ]
@@ -25,6 +27,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'BookVerse Staff',
                 'phone_number' => '0900000002',
+                'address' => 'Hà Nội',
                 'password' => 'Staff@123',
                 'role' => 2,
                 'account_status' => 1,
@@ -36,7 +39,8 @@ class UserSeeder extends Seeder
             [
                 'name' => 'BookVerse Customer',
                 'phone_number' => '0900000003',
-                'password' => 'Customer@123',
+                'address' => 'Hà Nội',
+                'password' => Hash::make('Customer@123'),
                 'role' => 1,
                 'account_status' => 1,
             ]

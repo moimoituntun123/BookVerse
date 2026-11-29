@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BookVerseController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,14 @@ Route::post('/dang-ky', [RegisterController::class, 'store'])
 // ĐĂNG XUẤT
 Route::post('/dang-xuat', [LoginController::class, 'logout'])
     ->name('logout');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/tai-khoan', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
+
+    Route::put('/tai-khoan', [ProfileController::class, 'update'])
+        ->name('profile.update');
+});
 
 // NHÂN VIÊN
 Route::view('/nhan-vien', 'staff.dashboard')

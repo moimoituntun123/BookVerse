@@ -25,7 +25,9 @@ it('displays the logged-in customer name on the home page', function () {
 
     $this->get(route('home'))
         ->assertOk()
-        ->assertSee('Nguyễn Thị An');
+        ->assertSee('Nguyễn Thị An')
+        ->assertSee('href="'.route('profile.edit').'"', false)
+        ->assertDontSee('Đăng xuất');
 });
 
 it('provides logout actions on the admin and staff dashboards', function (int $role, string $dashboardRoute) {

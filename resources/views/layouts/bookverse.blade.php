@@ -34,11 +34,14 @@
 
             <div class="ml-auto flex shrink-0 items-center gap-3 sm:gap-6">
                 @auth
-                    <form action="{{ route('logout') }}" method="POST" class="group flex items-center gap-2 text-[#666574]">
-                        @csrf
-                        <x-icon name="user" class="h-6 w-6" />
-                        <span class="hidden text-[13px] leading-tight lg:block">{{ auth()->user()->name }}<button type="submit" class="block font-semibold text-[#292935] group-hover:text-[#e43b79]">Đăng xuất</button></span>
-                    </form>
+                    <a href="{{ route('profile.edit') }}" class="group flex items-center gap-2 text-[#666574]">
+                            @if(auth()->user()->avatar)
+                                <img src="{{ asset('storage/' . auth()->user()->avatar) }}" alt="" class="h-8 w-8 rounded-full object-cover">
+                            @else
+                                <span class="grid h-8 w-8 place-items-center rounded-full bg-[#fde7ef] text-[#d92768]"><x-icon name="user" class="h-5 w-5" /></span>
+                            @endif
+                            <span class="hidden text-[13px] leading-tight lg:block">{{ auth()->user()->name }}<span class="block font-semibold text-[#292935] group-hover:text-[#e43b79]">Tài khoản của tôi</span></span>
+                    </a>
                 @else
                     <a href="{{ route('login') }}" class="group flex items-center gap-2 text-[#666574] transition hover:text-[#e43b79]"><x-icon name="user" class="h-6 w-6" /><span class="hidden text-[13px] leading-tight lg:block">Tài khoản<span class="block font-semibold text-[#292935] group-hover:text-[#e43b79]">Đăng nhập</span></span></a>
                 @endauth
