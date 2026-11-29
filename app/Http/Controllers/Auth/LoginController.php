@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\ShoppingCart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -23,16 +24,21 @@ class LoginController extends Controller
         if (! Auth::attempt($credentials)) {
             return back()
                 ->withErrors([
-                    'email' => 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.',
+                    'email' => 'Sai tài khoản hoặc mật khẩu.',
                 ])
                 ->onlyInput('email');
         }
 
         // Tạo lại session để bảo mật
         $request->session()->regenerate();
+        $request->session()->forget('bookverse_invoice_code');
 
         // Lấy thông tin người dùng đang đăng nhập
         $user = Auth::user();
+        if ((int) $user->role === 1) {
+            ShoppingCart::importSession($request);
+        }
+
         $request->session()->put('demo_user', [
             'name' => $user->name,
             'email' => $user->email,

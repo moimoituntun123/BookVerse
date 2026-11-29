@@ -1,5 +1,15 @@
 <?php
 
+use Database\Seeders\BookCatalogSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(BookCatalogSeeder::class);
+});
+
 it('renders a static cover when a book has only one image', function () {
     $response = $this->get(route('books.show', 'thoi-quen-nguyen-tu'));
 
@@ -11,8 +21,7 @@ it('renders a static cover when a book has only one image', function () {
         ->assertDontSee('data-gallery-thumbnail', false);
 });
 
-it('shows the configured book images in an autoplaying slider', function () {
-    $books = config('bookverse.books');
+it('shows database book images in an autoplaying slider', function () {
     $galleryImages = [
         'nha-gia-kim-oasis.svg',
         'nha-gia-kim-journey.svg',
@@ -25,8 +34,14 @@ it('shows the configured book images in an autoplaying slider', function () {
         'nha-gia-kim-gallery-09.svg',
         'nha-gia-kim-gallery-10.svg',
     ];
-    $books[0]['images'] = $galleryImages;
-    config(['bookverse.books' => $books]);
+    $bookId = DB::table('books')->where('book_code', 'nha-gia-kim')->value('book_id');
+    foreach ($galleryImages as $index => $image) {
+        DB::table('book_images')->insert([
+            'book_id' => $bookId,
+            'image_path' => 'images/books/'.$image,
+            'sort_order' => $index + 1,
+        ]);
+    }
 
     $response = $this->get(route('books.show', 'nha-gia-kim'));
 

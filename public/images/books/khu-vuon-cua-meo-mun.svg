@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+    <rect width="300" height="400" fill="#48532c"/>
+    <rect x="13" y="13" width="274" height="374" rx="4" fill="none" stroke="#e7e495" stroke-opacity=".55"/>
+    <path d="M23 22h254v356H23z" fill="none" stroke="#e7e495" stroke-opacity=".19"/>
+    <text x="150" y="43" text-anchor="middle" fill="#e7e495" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BOOKVERSE</text>
+    <g fill="#e7e495" color="#e7e495"><path d="M150 220c-25-49-19-93 18-139m-22 102c-47 1-67-23-70-62 35 8 59 27 70 62Zm1 11c46-2 69-21 80-58-40 3-63 22-80 58Zm8-59c-10-37 5-62 47-75-4 38-20 63-47 75Z" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="82" cy="78" r="15" opacity=".7"/></g>
+    <path d="M61 247h178" stroke="#e7e495" stroke-opacity=".6"/>
+    <text text-anchor="middle" fill="#fff9ed" font-family="Georgia,serif" font-size="23" font-weight="bold">
+        <tspan x="150" y="284">KHU VƯỜN CỦA</tspan>
+        <tspan x="150" y="315">MÈO MUN</tspan>
+    </text>
+    <text x="150" y="360" text-anchor="middle" fill="#e7e495" font-family="Arial,sans-serif" font-size="13" letter-spacing="1">Mai Anh</text>
+</svg>

@@ -1,5 +1,101 @@
 <?php
 
+use App\Models\User;
+use Database\Seeders\BookCatalogSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(BookCatalogSeeder::class);
+});
+
+it('lists database books by every assigned category and opens their detail page', function () {
+    $bookId = DB::table('books')->where('book_code', 'ban-do-bau-troi')->value('book_id');
+    DB::table('book_category')->insert(['book_id' => $bookId, 'category_code' => 'thieu-nhi']);
+
+    $this->get(route('home', ['category' => 'sach-giao-khoa']))
+        ->assertOk()
+        ->assertSee('Bản đồ bầu trời')
+        ->assertSee('/images/books/ban-do-bau-troi.svg')
+        ->assertDontSee('Căn nhà cuối hẻm');
+
+    $this->get(route('home', ['category' => 'thieu-nhi', 'q' => 'ban do']))
+        ->assertOk()
+        ->assertSee('Bản đồ bầu trời');
+
+    $this->get(route('books.show', 'ban-do-bau-troi'))->assertOk()->assertSee('Bản đồ bầu trời');
+    $variantId = DB::table('book_variants')->where('book_id', $bookId)->value('variant_id');
+    $this->post(route('cart.add', 'ban-do-bau-troi'), ['quantity' => 1])
+        ->assertRedirect(route('cart'))->assertSessionHas('bookverse_cart.ban-do-bau-troi~'.$variantId, 1);
+});
+
+it('stores an admin category image and uses its filename on the home page', function () {
+    Storage::fake('category_images');
+    $admin = User::factory()->create(['role' => 3, 'account_status' => true]);
+    $image = UploadedFile::fake()->createWithContent('cover.png', file_get_contents(public_path('images/categories/sach-giao-khoa.png')));
+
+    $this->actingAs($admin)->get(route('admin.categories.create'))->assertOk()
+        ->assertSee('multipart/form-data');
+
+    $this->post(route('admin.categories.store'), [
+        'category_code' => 'nghe-thuat',
+        'category_name' => 'Sách nghệ thuật',
+        'status' => '1',
+        'image' => $image,
+    ])->assertRedirect(route('admin.categories.create'))->assertSessionHasNoErrors();
+
+    $filename = DB::table('categories')->where('category_code', 'nghe-thuat')->value('image_name');
+    expect($filename)->toBe($image->hashName());
+    Storage::disk('category_images')->assertExists($filename);
+
+    $this->get(route('home'))->assertOk()
+        ->assertSee(asset('images/categories/'.$filename), false);
+});
+
+it('rejects category uploads from customers and rejects non-image files from admins', function () {
+    Storage::fake('category_images');
+    $customer = User::factory()->create(['role' => 1, 'account_status' => true]);
+    $admin = User::factory()->create(['role' => 3, 'account_status' => true]);
+    $invalidFile = UploadedFile::fake()->createWithContent('cover.png', 'invalid image content');
+
+    $this->actingAs($customer)->post(route('admin.categories.store'))->assertForbidden();
+    $this->actingAs($admin)->post(route('admin.categories.store'), [
+        'category_code' => 'nghe-thuat',
+        'category_name' => 'Sách nghệ thuật',
+        'status' => '1',
+        'image' => new UploadedFile($invalidFile->getPathname(), 'cover.png', test: true),
+    ])->assertSessionHasErrors('image');
+
+    $this->assertDatabaseMissing('categories', ['category_code' => 'nghe-thuat']);
+    expect(Storage::disk('category_images')->allFiles())->toBeEmpty();
+});
+
+it('shows active database categories and hides inactive category links on the home page', function () {
+    DB::table('categories')->where('category_code', 'ngoai-ngu')->update(['status' => 0]);
+    DB::table('categories')->insert([
+        ['category_code' => 'nghe-thuat', 'category_name' => 'Sách nghệ thuật', 'status' => 1],
+        ['category_code' => 'bi-an', 'category_name' => 'Sách bí ẩn', 'status' => 0],
+    ]);
+
+    $this->get(route('home'))->assertOk()
+        ->assertSee('Sách nghệ thuật')
+        ->assertSee(route('home', ['category' => 'nghe-thuat']), false)
+        ->assertDontSee('Sách bí ẩn')
+        ->assertDontSee(route('home', ['category' => 'ngoai-ngu']), false);
+});
+
+it('does not list books when a closed category is requested directly', function () {
+    DB::table('categories')->where('category_code', 'sach-lich-su')->update(['status' => 0]);
+
+    $this->get(route('home', ['category' => 'sach-lich-su']))->assertOk()
+        ->assertSee('Không tìm thấy sách phù hợp')
+        ->assertDontSee('Sapiens: Lược Sử Loài Người');
+});
+
 it('renders the seven requested categories with their matching images in order', function () {
     $response = $this->get(route('home'));
 

@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BookVerseController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +38,13 @@ Route::post('/thanh-toan/bat-dau', [BookVerseController::class, 'beginCheckout']
 Route::get('/thanh-toan', [BookVerseController::class, 'checkout'])
     ->name('checkout');
 
+Route::post('/thanh-toan/xac-nhan', [BookVerseController::class, 'confirmCheckout'])
+    ->name('checkout.confirm');
+
+Route::get('/thanh-toan/hoa-don/{code}', [BookVerseController::class, 'showInvoice'])
+    ->whereUlid('code')
+    ->name('checkout.invoice');
+
 Route::post('/thanh-toan/ap-dung-ma', [BookVerseController::class, 'applyCoupon'])
     ->name('checkout.coupon');
 
@@ -54,7 +66,11 @@ Route::post('/dang-ky', [RegisterController::class, 'store'])
 Route::post('/dang-xuat', [LoginController::class, 'logout'])
     ->name('logout');
 
+Route::get('/voucher', [VoucherController::class, 'index'])->name('vouchers.index');
+
 Route::middleware('auth')->group(function () {
+    Route::post('/voucher/{code}/nhan', [VoucherController::class, 'claim'])->name('vouchers.claim');
+
     Route::get('/tai-khoan', [ProfileController::class, 'edit'])
         ->name('profile.edit');
 
@@ -68,6 +84,14 @@ Route::view('/nhan-vien', 'staff.dashboard')
     ->name('staff.dashboard');
 
 // ADMIN
-Route::view('/admin', 'admin.dashboard')
-    ->middleware(EnsureRole::class.':admin')
-    ->name('admin.dashboard');
+Route::prefix('admin')->name('admin.')->middleware(EnsureRole::class.':admin')->group(function () {
+    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/danh-muc/them', [CategoryController::class, 'create'])->name('categories.create');
+    Route::post('/danh-muc', [CategoryController::class, 'store'])->name('categories.store');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->name('vouchers.store');
+    Route::patch('/vouchers/{code}', [AdminVoucherController::class, 'update'])->name('vouchers.update');
+    Route::patch('/vouchers/{code}/status', [AdminVoucherController::class, 'updateStatus'])->name('vouchers.status');
+});

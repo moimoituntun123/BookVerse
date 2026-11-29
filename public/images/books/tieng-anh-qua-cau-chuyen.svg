@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+    <rect width="300" height="400" fill="#353e72"/>
+    <rect x="13" y="13" width="274" height="374" rx="4" fill="none" stroke="#b5bcfd" stroke-opacity=".55"/>
+    <path d="M23 22h254v356H23z" fill="none" stroke="#b5bcfd" stroke-opacity=".19"/>
+    <text x="150" y="43" text-anchor="middle" fill="#b5bcfd" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BOOKVERSE</text>
+    <g fill="#b5bcfd" color="#b5bcfd"><path d="M48 155 102 93l65 42 60-61 26 104M102 93l20 109 45-67" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="102" cy="93" r="7"/><circle cx="167" cy="135" r="5"/><circle cx="227" cy="74" r="8"/><circle cx="122" cy="202" r="4"/></g>
+    <path d="M61 247h178" stroke="#b5bcfd" stroke-opacity=".6"/>
+    <text text-anchor="middle" fill="#fff9ed" font-family="Georgia,serif" font-size="23" font-weight="bold">
+        <tspan x="150" y="284">TIẾNG ANH QUA</tspan>
+        <tspan x="150" y="315">CÂU CHUYỆN</tspan>
+    </text>
+    <text x="150" y="360" text-anchor="middle" fill="#b5bcfd" font-family="Arial,sans-serif" font-size="13" letter-spacing="1">Khánh Linh</text>
+</svg>

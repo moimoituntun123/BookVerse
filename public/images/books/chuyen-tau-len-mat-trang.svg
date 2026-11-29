@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+    <rect width="300" height="400" fill="#2d426b"/>
+    <rect x="13" y="13" width="274" height="374" rx="4" fill="none" stroke="#f9d5a1" stroke-opacity=".55"/>
+    <path d="M23 22h254v356H23z" fill="none" stroke="#f9d5a1" stroke-opacity=".19"/>
+    <text x="150" y="43" text-anchor="middle" fill="#f9d5a1" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BOOKVERSE</text>
+    <g fill="#f9d5a1" color="#f9d5a1"><path d="M196 70a78 78 0 1 0 28 136A77 77 0 0 1 196 70Z" opacity=".87"/><path d="m218 90 5 15 15 5-15 5-5 15-5-15-15-5 15-5zM246 156l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g>
+    <path d="M61 247h178" stroke="#f9d5a1" stroke-opacity=".6"/>
+    <text text-anchor="middle" fill="#fff9ed" font-family="Georgia,serif" font-size="23" font-weight="bold">
+        <tspan x="150" y="284">CHUYẾN TÀU LÊN</tspan>
+        <tspan x="150" y="315">MẶT TRĂNG</tspan>
+    </text>
+    <text x="150" y="360" text-anchor="middle" fill="#f9d5a1" font-family="Arial,sans-serif" font-size="13" letter-spacing="1">Hoài Sơn</text>
+</svg>

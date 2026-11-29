@@ -5,6 +5,48 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+it('opens the admin dashboard after a successful admin login', function () {
+    $admin = User::factory()->create([
+        'role' => 3,
+        'account_status' => true,
+        'password' => 'Password123',
+    ]);
+
+    $this->post(route('login.submit'), [
+        'email' => $admin->email,
+        'password' => 'Password123',
+    ])->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
+    $this->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('admin-assets/dashboard.js');
+
+    expect(is_dir(public_path('admin')))->toBeFalse();
+});
+
+it('shows the login error and preserves the email after a wrong password', function () {
+    $user = User::factory()->create([
+        'password' => 'Password123',
+        'account_status' => 1,
+    ]);
+
+    $response = $this->from(route('login'))->post(route('login.submit'), [
+        'email' => $user->email,
+        'password' => 'WrongPassword123',
+    ]);
+
+    $response->assertRedirect(route('login'));
+    $this->assertGuest();
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('Sai tài khoản hoặc mật khẩu.')
+        ->assertSee('value="'.$user->email.'"', false)
+        ->assertSee('name="_token"', false)
+        ->assertDontSee('WrongPassword123');
+});
+
 it('displays the logged-in customer name on the home page', function () {
     $user = User::factory()->create([
         'name' => 'Nguyễn Thị An',

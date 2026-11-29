@@ -1,0 +1,127 @@
+import { $, badge, button, closeModal, esc, header, modal, money, toast } from './ui.js';
+import { log } from './audit.js';
+function dateVi(value) {
+    return value ? value.split('-').reverse().join('/') : '—';
+}
+let voucherSearch = '', voucherStatus = '';
+
+const { vouchers: initialVouchers, voucherStoreUrl, voucherDate } = JSON.parse(document.body.dataset.dashboard);
+const vouchers = initialVouchers.map(voucherFromServer);
+
+function voucherFromServer(voucher) {
+    return {
+        id: voucher.voucher_code,
+        code: voucher.voucher_code,
+        name: voucher.voucher_name,
+        type: voucher.voucher_type,
+        value: Number(voucher.discount_value),
+        min: Number(voucher.minimum_order_amount),
+        max: voucher.maximum_discount,
+        limit: voucher.quantity === null ? null : Number(voucher.quantity),
+        start: voucher.start_date,
+        end: voucher.end_date,
+        enabled: Boolean(Number(voucher.status)),
+    };
+}
+
+function getStatusVoucher(voucher) {
+    if (voucher.limit === 0 || (voucher.end && voucher.end < voucherDate)) return 'expired';
+    if (!voucher.enabled) return 'paused';
+    return voucher.start && voucher.start > voucherDate ? 'upcoming' : 'active';
+}
+
+const statusVoucherUI=s=>({active:badge('Đang áp dụng','green'),paused:badge('Tạm dừng','red'),expired:badge('Đã kết thúc','amber'),upcoming:badge('Sắp diễn ra','blue')})[s];
+
+function voucherFiltered(){return vouchers.filter(v=>(!voucherSearch||(`${v.code} ${v.name}`).toLowerCase().includes(voucherSearch.toLowerCase()))&&(!voucherStatus||getStatusVoucher(v)===voucherStatus))}
+function vouchersPage(){const arr=voucherFiltered();return header('Quản lý voucher','Thiết lập mã giảm giá, điều kiện áp dụng, số lượt sử dụng và thời hạn.',button('Tạo voucher mới','add-voucher',true,'plus'))+`<section class="card table-card"><div class="table-top"><div class="section-actions"><div class="filter-set"><input class="field search-field" placeholder="Tìm mã giảm giá..." id="voucher-search" value="${esc(voucherSearch)}"><select id="voucher-status" class="select" aria-label="Lọc trạng thái voucher"><option value="">Tất cả trạng thái</option><option value="active" ${voucherStatus==='active'?'selected':''}>Đang áp dụng</option><option value="upcoming" ${voucherStatus==='upcoming'?'selected':''}>Sắp diễn ra</option><option value="paused" ${voucherStatus==='paused'?'selected':''}>Tạm dừng</option><option value="expired" ${voucherStatus==='expired'?'selected':''}>Đã kết thúc</option></select></div><span class="table-count" id="voucher-count">${arr.length} voucher</span></div></div><div class="table-wrap"><table class="tbl"><thead><tr><th>Mã và tên ưu đãi</th><th>Mức giảm</th><th>Điều kiện</th><th>Số lượng còn lại</th><th>Thời hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="voucher-rows">${voucherRows(arr)}</tbody></table></div></section>`;}
+function voucherRows(arr){return arr.length?arr.map(v=>`<tr><td><div class="voucher-code">${esc(v.code)}</div><div class="voucher-meta">${esc(v.name)}</div></td><td class="strong">${v.type === 'fixed' ? money(v.value) : v.value + '%' + (v.type === 'shipping' ? ' phí giao hàng' : '')}</td><td><div>Từ ${money(v.min)}</div><div class="small">${v.max === null ? 'Không giới hạn mức giảm' : 'Tối đa ' + money(v.max)}</div></td><td>${v.limit ?? 'Không giới hạn'}</td><td><div>${dateVi(v.start)}</div><div class="small">đến ${dateVi(v.end)}</div></td><td>${statusVoucherUI(getStatusVoucher(v))}</td><td><div class="inline-actions"><button class="btn-link" data-action="edit-voucher" data-id="${esc(v.id)}">Sửa</button><button class="btn-link ${v.enabled?'danger':''}" data-action="toggle-voucher" data-id="${esc(v.id)}" ${getStatusVoucher(v) === 'expired' ? 'disabled' : ''}>${v.enabled?'Tạm dừng':'Bật lại'}</button></div></td></tr>`).join(''):`<tr><td colspan="7" class="empty">Không tìm thấy voucher phù hợp.</td></tr>`;}
+
+function voucherDialog(id, onSaved){const existing=vouchers.find(v=>v.id===id),v=existing||{code:'',name:'',type:'percent',value:10,min:0,max:null,limit:100,start:voucherDate,end:'',enabled:true};const inp=(name,label,type,value,attrs='')=>`<div class="form-group"><label for="v-${name}" class="form-label">${label}</label><input class="form-control" id="v-${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}></div>`;
+const html=`<div class="form-grid">${inp('code','Mã voucher','text',v.code,existing ? 'readonly' : 'required maxlength="30"')}${inp('name','Tên chương trình','text',v.name,'required maxlength="150"')}<div class="form-group"><label class="form-label">Loại giảm giá</label><select class="form-control" name="type"><option value="percent" ${v.type==='percent'?'selected':''}>Giảm theo phần trăm</option><option value="fixed" ${v.type==='fixed'?'selected':''}>Giảm tiền cố định</option><option value="shipping" ${v.type === 'shipping' ? 'selected' : ''}>Giảm phí vận chuyển (%)</option></select></div>${inp('value','Giá trị giảm (%, hoặc đồng)','number',v.value,'required min="0.01" step="0.01"')}${inp('min','Giá trị đơn tối thiểu (đ)','number',v.min,'required min="0" step="0.01"')}${inp('max','Mức giảm tối đa (đ)','number',v.max,'min="0" step="0.01"')}${inp('limit','Số lượng còn lại','number',v.limit,'min="0"')}${inp('start','Ngày bắt đầu','date',v.start)}${inp('end','Ngày kết thúc','date',v.end)}<div class="form-group"><label class="form-label">Trạng thái</label><select class="form-control" name="enabled"><option value="true" ${v.enabled?'selected':''}>Bật voucher</option><option value="false" ${!v.enabled?'selected':''}>Tạm dừng</option></select></div></div>`;
+    modal(existing ? 'Chỉnh sửa voucher' : 'Tạo voucher mới', 'Cấu hình mức giảm, thời hạn và số lượng', html, form => {
+        const fields = Object.fromEntries(form);
+        const payload = {
+            voucher_name: fields.name,
+            voucher_type: fields.type,
+            discount_value: fields.value,
+            minimum_order_amount: fields.min,
+            maximum_discount: fields.max || null,
+            quantity: fields.limit || null,
+            start_date: fields.start || null,
+            end_date: fields.end || null,
+            status: fields.enabled === 'true',
+        };
+        const url = existing ? voucherStoreUrl + '/' + encodeURIComponent(id) : voucherStoreUrl;
+        if (!existing) payload.voucher_code = fields.code.trim().toUpperCase();
+
+        saveVoucher(url, existing ? 'PATCH' : 'POST', payload, onSaved);
+    });
+}
+
+function toggleVoucher(id, onSaved) {
+    const voucher = vouchers.find(item => item.id === id);
+    if (!voucher || getStatusVoucher(voucher) === 'expired') return;
+
+    const action = voucher.enabled ? 'Tạm dừng' : 'Bật lại';
+    modal(action + ' voucher', 'Xác nhận thay đổi trạng thái', `<p>${action} mã ${esc(voucher.code)}?</p>`, () => {
+        saveVoucher(voucherStoreUrl + '/' + encodeURIComponent(id) + '/status', 'PATCH', { status: !voucher.enabled }, onSaved);
+    }, action);
+}
+
+async function saveVoucher(url, method, payload, onSaved) {
+    const dialog = $('#dialog-form');
+    const submit = dialog.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+
+    submit.disabled = true;
+    try {
+        const response = await fetch(url, {
+            method,
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content,
+            },
+            body: JSON.stringify(payload),
+        });
+        if (response.redirected || response.status === 419) {
+            toast('Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.');
+            return;
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+            toast(Object.values(data.errors ?? {}).flat()[0] ?? 'Không thể lưu voucher.');
+            return;
+        }
+
+        const voucher = voucherFromServer(data);
+        const index = vouchers.findIndex(item => item.id === voucher.id);
+        if (index === -1) {
+            vouchers.unshift(voucher);
+        } else {
+            vouchers[index] = voucher;
+        }
+        if ($('#dialog-form') === dialog) closeModal();
+        log('Cập nhật voucher ' + voucher.code, 'ticket');
+        onSaved();
+        toast('Đã lưu voucher.');
+    } catch {
+        toast('Không thể lưu voucher. Vui lòng thử lại.');
+    } finally {
+        submit.disabled = false;
+    }
+}
+
+function resetVoucherFilters() {
+    voucherSearch = '';
+    voucherStatus = '';
+}
+function syncVoucherFilters() {
+    voucherSearch = $('#voucher-search').value;
+    voucherStatus = $('#voucher-status').value;
+    const filtered = voucherFiltered();
+    $('#voucher-rows').innerHTML = voucherRows(filtered);
+    $('#voucher-count').textContent = filtered.length + ' voucher';
+}
+export { vouchers, getStatusVoucher, vouchersPage, voucherDialog, toggleVoucher, resetVoucherFilters, syncVoucherFilters };

@@ -23,7 +23,7 @@
                             <img class="h-24 w-16 rounded-md bg-[#faf8fa] object-contain p-1.5" src="{{ '/images/books/' . $book['cover'] }}" alt="{{ $book['title'] }}">
                             <div class="min-w-0 flex-1">
                                 <p class="line-clamp-2 text-sm font-bold">{{ $book['title'] }}</p>
-                                <p class="mt-1 text-xs text-[#93909d]">{{ $book['author'] }}</p>
+                                <p class="mt-1 text-xs text-[#93909d]">{{ $item['variant']->label }}</p>
                                 <p class="mt-2 text-xs text-[#777482]">Số lượng: {{ $item['quantity'] }}</p>
                             </div>
                             <strong class="shrink-0 text-sm text-[#e23560]">{{ number_format($item['lineTotal'], 0, ',', '.') }}đ</strong>
@@ -34,35 +34,66 @@
 
             <div class="rounded-xl bg-white p-5 sm:p-6">
                 <h2 class="text-lg font-extrabold">Thông tin nhận hàng</h2>
-                <form class="mt-4 grid gap-4 sm:grid-cols-2">
+                @if ($missingContactFields !== '')
+                    <p class="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
+                        Tài khoản của bạn chưa có {{ $missingContactFields }}.
+                        <a href="{{ route('profile.edit') }}" class="font-semibold underline">Cập nhật thông tin tài khoản</a>
+                    </p>
+                @endif
+                <form id="checkout-confirm" action="{{ route('checkout.confirm') }}" method="POST" novalidate class="mt-4 grid gap-4 sm:grid-cols-2">
+                    @csrf
                     <div>
                         <label for="checkout-name" class="mb-1.5 block text-sm font-semibold">Họ và tên</label>
-                        <input id="checkout-name" type="text" value="{{ session('demo_user.name') }}" class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập họ và tên">
+                        <input id="checkout-name" name="name" type="text" autocomplete="name" maxlength="100" required value="{{ old('name', $customer->name) }}" @if ($errors->has('name')) aria-invalid="true" aria-describedby="checkout-name-error" @endif class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập họ và tên">
+                        @if ($errors->has('name'))<p id="checkout-name-error" class="mt-1 text-sm text-red-700" role="alert">{{ $errors->first('name') }}</p>@endif
                     </div>
                     <div>
                         <label for="checkout-phone" class="mb-1.5 block text-sm font-semibold">Số điện thoại</label>
-                        <input id="checkout-phone" type="tel" class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập số điện thoại">
+                        <input id="checkout-phone" name="phone_number" type="tel" autocomplete="tel" maxlength="20" required value="{{ old('phone_number', $customer->phone_number) }}" @if ($errors->has('phone_number')) aria-invalid="true" aria-describedby="checkout-phone-error" @endif class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập số điện thoại">
+                        @if ($errors->has('phone_number'))<p id="checkout-phone-error" class="mt-1 text-sm text-red-700" role="alert">{{ $errors->first('phone_number') }}</p>@endif
                     </div>
                     <div class="sm:col-span-2">
                         <label for="checkout-address" class="mb-1.5 block text-sm font-semibold">Địa chỉ nhận hàng</label>
-                        <textarea id="checkout-address" rows="3" class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập địa chỉ nhận hàng"></textarea>
+                        <textarea id="checkout-address" name="address" rows="3" autocomplete="street-address" maxlength="255" required @if ($errors->has('address')) aria-invalid="true" aria-describedby="checkout-address-error" @endif class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập địa chỉ nhận hàng">{{ old('address', $customer->address) }}</textarea>
+                        @if ($errors->has('address'))<p id="checkout-address-error" class="mt-1 text-sm text-red-700" role="alert">{{ $errors->first('address') }}</p>@endif
                     </div>
                 </form>
             </div>
         </div>
 
         <aside class="rounded-xl bg-white p-5 sm:p-6">
-            <h2 class="text-lg font-extrabold">Mã giảm giá</h2>
-            <form action="{{ route('checkout.coupon') }}" method="POST" class="mt-3 flex gap-2">
-                @csrf
-                <input type="text" name="coupon" value="{{ $coupon }}" placeholder="Nhập mã" class="min-w-0 flex-1 rounded-lg border border-[#e7e3e9] px-3 py-2.5 text-sm uppercase outline-none focus:border-[#e43b79]">
-                <button type="submit" class="rounded-lg bg-[#fff0f5] px-4 text-sm font-bold text-[#d92768] hover:bg-[#ffe0eb]">Áp dụng</button>
-            </form>
-            @if($errors->has('coupon'))
-                <p class="mt-2 text-xs text-red-600">{{ $errors->first('coupon') }}</p>
-            @else
-                <p class="mt-2 text-xs text-[#99949f]">Thử mã demo: <strong>BOOK10</strong> hoặc <strong>FREESHIP</strong></p>
-            @endif
+            <details @if ($errors->hasAny(['coupon', 'selected_coupon'])) open @endif>
+                <summary class="button-outline flex w-full cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden">
+                    Chọn mã giảm giá
+                    <x-icon name="chevron-down" class="h-4 w-4" />
+                </summary>
+                <form action="{{ route('checkout.coupon') }}" method="POST" class="mt-4 space-y-4" data-checkout-coupon>
+                    @csrf
+                    <div>
+                        <label for="checkout-coupon" class="mb-1.5 block text-sm font-semibold">Nhập mã giảm giá</label>
+                        <input id="checkout-coupon" type="text" name="coupon" value="{{ old('coupon') }}" maxlength="30" aria-label="Nhập mã giảm giá" placeholder="Nhập mã" class="w-full rounded-lg border border-[#e7e3e9] px-3 py-2.5 text-sm uppercase outline-none focus:border-[#e43b79]">
+                    </div>
+                    @if ($availableVouchers->isNotEmpty())
+                        <fieldset>
+                            <legend class="mb-2 text-sm font-semibold">Mã có thể áp dụng</legend>
+                            <div class="max-h-56 space-y-2 overflow-y-auto">
+                                @foreach ($availableVouchers as $voucher)
+                                    <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-[#e7e3e9] px-3 py-2 text-sm hover:bg-[#fff0f5]">
+                                        <input type="radio" name="selected_coupon" value="{{ $voucher->voucher_code }}" @checked(!old('coupon') && old('selected_coupon', $coupon) === $voucher->voucher_code) class="accent-[#d92768]">
+                                        <span><strong class="block">{{ $voucher->voucher_code }}</strong><span class="text-[#777482]">{{ $voucher->voucher_name }}</span></span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                    @else
+                        <p class="text-sm text-[#777482]">Hiện chưa có mã phù hợp với đơn hàng.</p>
+                    @endif
+                    @if ($errors->hasAny(['coupon', 'selected_coupon']))
+                        <p class="text-xs text-red-600" role="alert">{{ $errors->first('coupon') ?: $errors->first('selected_coupon') }}</p>
+                    @endif
+                    <button type="submit" class="button-pink w-full">Áp dụng</button>
+                </form>
+            </details>
 
             <div class="mt-5 space-y-4 border-t border-[#ece9ee] pt-5 text-sm">
                 <div class="flex justify-between gap-3"><span class="text-[#84808c]">Tạm tính</span><strong>{{ number_format($subtotal, 0, ',', '.') }}đ</strong></div>
@@ -81,7 +112,7 @@
                 <strong class="text-[24px] leading-none text-[#e23560]">{{ number_format($total, 0, ',', '.') }}đ</strong>
             </div>
 
-            <button type="button" disabled class="mt-6 w-full cursor-not-allowed rounded-lg bg-[#e43b79] px-4 py-3.5 text-sm font-bold text-white opacity-60" title="Chức năng thanh toán thực tế chưa được triển khai">Xác nhận thanh toán</button>
+            <button type="submit" form="checkout-confirm" class="button-pink mt-6 w-full">Xác nhận thanh toán</button>
             <a href="{{ route('cart') }}" class="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-[#d92768] hover:underline">
                 <x-icon name="chevron-left" class="h-4 w-4" /> Quay lại giỏ hàng
             </a>

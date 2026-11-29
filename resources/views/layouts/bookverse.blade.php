@@ -10,7 +10,6 @@
 </head>
 <body class="bg-[#f7f7f8] text-[#292935] antialiased">
     @php
-        $cartCount = array_sum(array_map('intval', session('bookverse_cart', [])));
         $activeCategory = request('category', '');
     @endphp
     <div class="bg-[#e43b79] text-white">
@@ -21,10 +20,10 @@
     </div>
 
     <header class="sticky top-0 z-40 border-b border-[#ececf0] bg-white/95 backdrop-blur-sm">
-        <div class="container-site flex min-h-[82px] items-center gap-5 py-3 lg:gap-9">
+        <div class="container-site flex min-h-[82px] items-center gap-2 py-3 sm:gap-5 lg:gap-9">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5" aria-label="Trang chủ BookVerse">
-                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e43b79] text-white shadow-sm"><x-icon name="book" class="h-7 w-7" /></span>
-                <span><span class="block text-[24px] font-extrabold leading-none tracking-[-0.045em] text-[#d92768]">BookVerse</span><span class="mt-1 block text-[10px] font-semibold tracking-[0.11em] text-[#81818d]">NHÀ SÁCH TRỰC TUYẾN</span></span>
+                <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e43b79] text-white shadow-sm min-[380px]:h-11 min-[380px]:w-11"><x-icon name="book" class="h-5 w-5 min-[380px]:h-7 min-[380px]:w-7" /></span>
+                <span><span class="block text-lg font-extrabold leading-none tracking-[-0.045em] text-[#d92768] min-[380px]:text-[24px]">BookVerse</span><span class="mt-1 hidden text-[10px] font-semibold tracking-[0.11em] text-[#81818d] min-[380px]:block">NHÀ SÁCH TRỰC TUYẾN</span></span>
             </a>
 
             <form action="{{ route('home') }}" method="GET" role="search" class="hidden h-11 max-w-[650px] min-w-0 flex-1 items-center overflow-hidden rounded-lg border-2 border-[#e43b79] bg-white md:flex">
@@ -32,7 +31,11 @@
                 <button type="submit" class="flex h-full w-14 shrink-0 items-center justify-center bg-[#e43b79] text-white transition hover:bg-[#cc2c67]" aria-label="Tìm kiếm"><x-icon name="search" class="h-5 w-5" /></button>
             </form>
 
-            <div class="ml-auto flex shrink-0 items-center gap-3 sm:gap-6">
+            <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-6">
+                <a href="{{ route('vouchers.index') }}" @if(request()->routeIs('vouchers.index')) aria-current="page" @endif class="flex flex-col items-center gap-0.5 text-xs font-semibold text-[#d92768] hover:text-[#aa2251] sm:flex-row sm:gap-2 sm:text-sm">
+                    <x-icon name="tag" class="h-5 w-5" />
+                    Voucher
+                </a>
                 @auth
                     <a href="{{ route('profile.edit') }}" class="group flex items-center gap-2 text-[#666574]">
                             @if(auth()->user()->avatar)
@@ -58,14 +61,14 @@
         <nav class="border-t border-[#f2eef0] bg-white" aria-label="Điều hướng chính">
             <div class="container-site hidden items-center gap-5 overflow-x-auto py-3 text-[13px] font-semibold whitespace-nowrap md:flex">
                 <a href="{{ route('home') }}" class="{{ request()->routeIs('home') && request('category') === null ? 'text-[#e43b79]' : 'text-[#555260]' }} hover:text-[#e43b79]">Trang chủ</a>
-                @foreach($categories ?? config('bookverse.categories', []) as $cat)
+                @foreach($categories as $cat)
                     <a href="{{ route('home', ['category' => $cat['slug']]) }}" class="shrink-0 hover:text-[#e43b79] {{ $activeCategory === $cat['slug'] ? 'text-[#e43b79]' : 'text-[#555260]' }}">{{ $cat['name'] }}</a>
                 @endforeach
                 <a href="{{ route('home') }}#sach-uu-dai" class="ml-auto flex items-center gap-1.5 text-[#e43b79]"><x-icon name="tag" class="h-4 w-4" /> Sách giảm giá</a>
             </div>
             <div class="container-site hidden flex-wrap gap-4 border-t border-[#f2eef0] py-3 text-sm font-medium md:hidden" data-mobile-menu>
                 <a href="{{ route('home') }}" class="text-[#e43b79]">Trang chủ</a>
-                @foreach(config('bookverse.categories', []) as $cat)<a href="{{ route('home', ['category'=>$cat['slug']]) }}">{{ $cat['name'] }}</a>@endforeach
+                @foreach($categories as $cat)<a href="{{ route('home', ['category'=>$cat['slug']]) }}">{{ $cat['name'] }}</a>@endforeach
                 <a href="{{ route('register') }}">Đăng ký</a>
             </div>
         </nav>
@@ -84,7 +87,7 @@
         <div class="container-site grid gap-8 py-11 sm:grid-cols-2 lg:grid-cols-4">
             <div><div class="text-[25px] font-extrabold tracking-tight text-[#d92768]">BookVerse</div><p class="mt-3 max-w-xs text-[13px] leading-6 text-[#777482]">Góc sách nhỏ dành cho mọi người. Khám phá những tựa sách mới và tìm một cuốn thật hợp với bạn.</p><p class="mt-4 text-xs text-[#9a98a3]">Giao diện minh họa · Không bán hàng thật</p></div>
             <div><h3 class="mb-4 text-sm font-bold">Về BookVerse</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><a href="{{ route('home') }}" class="block hover:text-[#e43b79]">Trang chủ</a><a href="{{ route('home') }}#danh-muc" class="block hover:text-[#e43b79]">Danh mục sách</a><a href="{{ route('home') }}#ban-chay" class="block hover:text-[#e43b79]">Sách bán chạy</a></div></div>
-            <div><h3 class="mb-4 text-sm font-bold">Hỗ trợ khách hàng</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><p>Giao diện mô phỏng nhà sách</p><p>Giỏ hàng lưu trên trình duyệt (session)</p><p>Chưa tích hợp thanh toán</p></div></div>
+            <div><h3 class="mb-4 text-sm font-bold">Hỗ trợ khách hàng</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><p>Giao diện mô phỏng nhà sách</p><p>Giỏ hàng được lưu theo tài khoản khi đăng nhập</p><p>Chưa tích hợp thanh toán</p></div></div>
             <div><h3 class="mb-4 text-sm font-bold">Tài khoản</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><a href="{{ route('login') }}" class="block hover:text-[#e43b79]">Đăng nhập</a><a href="{{ route('register') }}" class="block hover:text-[#e43b79]">Đăng ký</a><a href="{{ route('cart') }}" class="block hover:text-[#e43b79]">Giỏ hàng</a></div></div>
         </div>
         <div class="border-t border-[#f1edf0] py-4"><div class="container-site text-center text-xs text-[#92919c] sm:text-left">© 2026 BookVerse. Bản giao diện thực hành Laravel Blade + Tailwind CSS.</div></div>

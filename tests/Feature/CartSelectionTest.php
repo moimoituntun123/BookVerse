@@ -1,5 +1,117 @@
 <?php
 
+use App\Models\User;
+use Database\Seeders\BookCatalogSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(BookCatalogSeeder::class);
+});
+
+it('shows active variants and carries each selected variant into checkout at its own price', function () {
+    $this->actingAs(User::factory()->create());
+    $slug = 'nha-gia-kim';
+    $bookId = DB::table('books')->where('book_code', $slug)->value('book_id');
+    $softcover = DB::table('book_variants')->where('book_id', $bookId)->value('variant_id');
+    $hardcover = DB::table('book_variants')->insertGetId([
+        'book_id' => $bookId,
+        'sku' => 'TEST-HARDCOVER',
+        'cover_type' => 'Bìa cứng',
+        'volume_number' => 2,
+        'publication_year' => 2026,
+        'original_price' => 170000,
+        'sale_price' => 149000,
+    ], 'variant_id');
+    $inactive = DB::table('book_variants')->insertGetId([
+        'book_id' => $bookId,
+        'sku' => 'TEST-INACTIVE',
+        'cover_type' => 'Bìa đã tắt',
+        'publication_year' => 2026,
+        'original_price' => 160000,
+        'sale_price' => 120000,
+        'status' => 0,
+    ], 'variant_id');
+
+    $this->get(route('books.show', $slug))->assertOk()
+        ->assertSee('name="variant_id"', false)
+        ->assertSee('Bìa cứng · Tập 2 · 2026')
+        ->assertSee('data-price="149.000đ"', false)
+        ->assertDontSee('TEST-INACTIVE');
+
+    $this->post(route('cart.add', $slug), ['quantity' => 1, 'variant_id' => $inactive])
+        ->assertSessionHasErrors('variant_id');
+
+    $this->post(route('cart.add', $slug), ['quantity' => 1, 'variant_id' => $softcover])->assertRedirect(route('cart'));
+    $this->post(route('cart.add', $slug), ['quantity' => 2, 'variant_id' => $hardcover])->assertRedirect(route('cart'));
+
+    $this->get(route('cart'))->assertOk()->assertSee('Bìa cứng · Tập 2 · 2026')->assertSee('298.000đ');
+
+    $this->post(route('checkout.start'), ['selected' => [$slug.'~'.$hardcover => 2]])
+        ->assertRedirect(route('checkout'));
+
+    $this->get(route('checkout'))->assertOk()
+        ->assertSee('Bìa cứng · Tập 2 · 2026')
+        ->assertSee('298.000đ')
+        ->assertDontSee('Bìa mềm · 2024');
+});
+
+it('persists a customer cart across logins and isolates cart changes by account', function () {
+    $owner = User::factory()->create(['role' => 1, 'account_status' => true, 'password' => 'Password123']);
+    $other = User::factory()->create(['role' => 1, 'account_status' => true]);
+    $slug = 'nha-gia-kim';
+    $variantId = DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->value('variant_id');
+    $lineKey = $slug.'~'.$variantId;
+
+    $this->actingAs($owner)->post(route('cart.add', $slug), ['quantity' => 2])
+        ->assertRedirect(route('cart'))->assertSessionMissing('bookverse_cart');
+    $this->post(route('cart.add', $slug), ['quantity' => 1])->assertRedirect(route('cart'));
+
+    $cartId = DB::table('carts')->where('customer_id', $owner->getKey())->value('cart_id');
+    $this->assertDatabaseCount('carts', 1);
+    $this->assertDatabaseCount('cart_items', 1);
+    $this->assertDatabaseHas('cart_items', [
+        'cart_id' => $cartId,
+        'variant_id' => $variantId,
+        'quantity' => 3,
+        'unit_price' => 99000,
+        'line_total' => 297000,
+    ]);
+
+    $this->post(route('logout'))->assertRedirect(route('login'));
+    $this->actingAs($other)->get(route('cart'))->assertOk()->assertDontSee('Nhà Giả Kim');
+    $this->delete(route('cart.remove', $lineKey))->assertRedirect(route('cart'));
+    $this->assertDatabaseHas('cart_items', ['cart_id' => $cartId, 'quantity' => 3]);
+
+    $this->post(route('logout'));
+    $this->post(route('login.submit'), ['email' => $owner->email, 'password' => 'Password123'])
+        ->assertRedirect(route('home'));
+    $this->get(route('cart'))->assertOk()->assertSee('Nhà Giả Kim')->assertSee('297.000đ');
+    $this->patch(route('cart.update', $lineKey), ['quantity' => 4])->assertRedirect(route('cart'));
+    $this->assertDatabaseHas('cart_items', ['cart_id' => $cartId, 'quantity' => 4, 'line_total' => 396000]);
+    $this->delete(route('cart.remove', $lineKey))->assertRedirect(route('cart'));
+    $this->assertDatabaseMissing('cart_items', ['cart_id' => $cartId]);
+});
+
+it('imports a guest cart on login and keeps the larger quantity for an existing line', function () {
+    $customer = User::factory()->create(['role' => 1, 'account_status' => true, 'password' => 'Password123']);
+    $slug = 'ban-do-bau-troi';
+    $variantId = DB::table('book_variants')->where('sku', 'BV-DEMO-BAN-DO-BAU-TROI')->value('variant_id');
+
+    $this->actingAs($customer)->post(route('cart.add', $slug), ['quantity' => 2])->assertRedirect(route('cart'));
+    $this->post(route('logout'))->assertRedirect(route('login'));
+    $this->post(route('cart.add', $slug), ['quantity' => 3])
+        ->assertRedirect(route('cart'))->assertSessionHas('bookverse_cart.'.$slug.'~'.$variantId, 3);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $variantId, 'quantity' => 2]);
+
+    $this->post(route('login.submit'), ['email' => $customer->email, 'password' => 'Password123'])
+        ->assertRedirect(route('home'))->assertSessionMissing('bookverse_cart');
+    $this->assertDatabaseCount('cart_items', 1);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $variantId, 'quantity' => 3]);
+});
+
 it('renders cart product selection controls', function () {
     $book = collect(config('bookverse.books'))->first();
 
@@ -18,16 +130,14 @@ it('renders cart product selection controls', function () {
 
 it('allows a logged in customer to start checkout with selected products', function () {
     $book = collect(config('bookverse.books'))->first();
+    $variantId = DB::table('book_variants')->where('sku', 'BV-DEMO-'.strtoupper($book['slug']))->value('variant_id');
+    $this->actingAs(User::factory()->create())->post(route('cart.add', $book['slug']), [
+        'variant_id' => $variantId,
+        'quantity' => 2,
+    ])->assertRedirect(route('cart'));
 
-    $response = $this->withSession([
-        'demo_user' => [
-            'name' => 'Khách hàng',
-            'email' => 'customer@bookverse.test',
-            'role' => 'customer',
-        ],
-        'bookverse_cart' => [$book['slug'] => 2],
-    ])->post(route('checkout.start'), [
-        'selected' => [$book['slug'] => 2],
+    $response = $this->post(route('checkout.start'), [
+        'selected' => [$book['slug'].'~'.$variantId => 2],
     ]);
 
     $response->assertRedirect(route('checkout'));
@@ -48,12 +158,8 @@ it('redirects unauthenticated customers to login before checkout', function () {
 it('applies a valid coupon on the checkout page', function () {
     $book = collect(config('bookverse.books'))->first();
 
-    $response = $this->withSession([
-        'demo_user' => [
-            'name' => 'Khách hàng',
-            'email' => 'customer@bookverse.test',
-            'role' => 'customer',
-        ],
+    $response = $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => [$book['slug'] => 1],
         'bookverse_checkout' => [$book['slug'] => 1],
     ])->post(route('checkout.coupon'), [
         'coupon' => 'BOOK10',
@@ -63,15 +169,25 @@ it('applies a valid coupon on the checkout page', function () {
         ->assertSessionHas('bookverse_coupon', 'BOOK10');
 });
 
+it('applies a selected coupon through the shared checkout form', function () {
+    $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ])->from(route('checkout'))->post(route('checkout.coupon'), [
+        'coupon' => '',
+        'selected_coupon' => 'BOOK10',
+    ])->assertRedirect(route('checkout'))->assertSessionHas('bookverse_coupon', 'BOOK10');
+
+    $this->get(route('checkout'))->assertOk()
+        ->assertSeeInOrder(['Chọn mã giảm giá', 'Nhập mã giảm giá', 'Mã có thể áp dụng', 'Áp dụng', '-9.900đ'])
+        ->assertDontSee('details open', false);
+});
+
 it('renders the selected items and discounted total on checkout', function () {
     $book = collect(config('bookverse.books'))->first();
 
-    $response = $this->withSession([
-        'demo_user' => [
-            'name' => 'Khách hàng',
-            'email' => 'customer@bookverse.test',
-            'role' => 'customer',
-        ],
+    $response = $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => [$book['slug'] => 1],
         'bookverse_checkout' => [$book['slug'] => 1],
         'bookverse_coupon' => 'BOOK10',
     ])->get(route('checkout'));
@@ -80,4 +196,106 @@ it('renders the selected items and discounted total on checkout', function () {
         ->assertSee($book['title'], false)
         ->assertSee('-9.900đ', false)
         ->assertSee('119.100đ', false);
+});
+
+it('prefills checkout contact details and offers only eligible voucher choices', function () {
+    $customer = User::factory()->create([
+        'phone_number' => '0912345678',
+        'address' => '12 Nguyễn Huệ',
+    ]);
+    DB::table('vouchers')->where('voucher_code', 'FREESHIP')->update(['minimum_order_amount' => 200000]);
+
+    $this->actingAs($customer)->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ])->get(route('checkout'))->assertOk()
+        ->assertSee('value="0912345678"', false)
+        ->assertSee('>12 Nguyễn Huệ</textarea>', false)
+        ->assertDontSee('Tài khoản của bạn chưa có')
+        ->assertSee('Chọn mã giảm giá')
+        ->assertSee('aria-label="Nhập mã giảm giá"', false)
+        ->assertSee('value="BOOK10"', false)
+        ->assertDontSee('value="FREESHIP"', false);
+});
+
+it('prompts customers to update missing shipping information', function () {
+    $customer = User::factory()->create(['phone_number' => '0912345678', 'address' => null]);
+
+    $this->actingAs($customer)->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ])->get(route('checkout'))->assertOk()
+        ->assertSee('value="0912345678"', false)
+        ->assertSee('Tài khoản của bạn chưa có địa chỉ nhận hàng.')
+        ->assertSee('href="'.route('profile.edit').'"', false);
+});
+
+it('shows field errors when checkout contact details are incomplete', function () {
+    $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ])->from(route('checkout'))->post(route('checkout.confirm'), [
+        'name' => ' ',
+        'address' => '',
+    ])->assertRedirect(route('checkout'));
+
+    $this->get(route('checkout'))->assertOk()
+        ->assertSee('type="submit" form="checkout-confirm"', false)
+        ->assertSee('Vui lòng nhập họ và tên người nhận.')
+        ->assertSee('Vui lòng nhập số điện thoại người nhận.')
+        ->assertSee('Vui lòng nhập địa chỉ nhận hàng.')
+        ->assertSee('Thông tin nhận hàng');
+    $this->assertDatabaseCount('checkout_invoices', 0);
+});
+
+it('creates an invoice and a VietQR for the exact discounted total', function () {
+    $details = ['name' => 'Nguyễn Văn An', 'phone_number' => '0912345678', 'address' => '12 Nguyễn Huệ'];
+    $customer = User::factory()->create();
+    config([
+        'payment.bank_bin' => '970422',
+        'payment.bank_name' => 'MBBank',
+        'payment.account_number' => '0123456789',
+        'payment.account_name' => null,
+    ]);
+
+    $response = $this->actingAs($customer)->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+        'bookverse_coupon' => 'BOOK10',
+    ])->post(route('checkout.confirm'), $details);
+
+    $invoice = DB::table('checkout_invoices')->sole();
+    $url = route('checkout.invoice', $invoice->invoice_code);
+    $response->assertRedirect($url);
+    $this->assertDatabaseHas('checkout_invoices', [
+        'customer_id' => $customer->getKey(),
+        'recipient_name' => $details['name'],
+        'voucher_code' => 'BOOK10',
+        'total' => 119100,
+    ]);
+
+    $this->get($url)->assertOk()
+        ->assertSee('Hóa đơn thanh toán')
+        ->assertSee('Nhà Giả Kim')
+        ->assertSee('0912345678')
+        ->assertSee('12 Nguyễn Huệ')
+        ->assertSee('119.100đ')
+        ->assertSee('https://img.vietqr.io/image/970422-0123456789-compact2.svg?amount=119100&amp;addInfo='.$invoice->invoice_code, false);
+
+    $this->post(route('checkout.confirm'), $details)->assertRedirect($url);
+    $this->assertDatabaseCount('checkout_invoices', 1);
+    $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+});
+
+it('ignores a previously applied voucher after it is disabled', function () {
+    DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['status' => 0]);
+    $book = collect(config('bookverse.books'))->first();
+
+    $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => [$book['slug'] => 1],
+        'bookverse_checkout' => [$book['slug'] => 1],
+        'bookverse_coupon' => 'BOOK10',
+    ])->get(route('checkout'))->assertOk()
+        ->assertViewHas('coupon', null)
+        ->assertViewHas('discount', 0);
 });

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+    <rect width="300" height="400" fill="#4b365e"/>
+    <rect x="13" y="13" width="274" height="374" rx="4" fill="none" stroke="#eebddc" stroke-opacity=".55"/>
+    <path d="M23 22h254v356H23z" fill="none" stroke="#eebddc" stroke-opacity=".19"/>
+    <text x="150" y="43" text-anchor="middle" fill="#eebddc" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BOOKVERSE</text>
+    <g fill="#eebddc" color="#eebddc"><path d="m150 65 89 148H61Z" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="150" cy="147" r="60" fill="none" stroke="currentColor" stroke-width="3"/><path d="m150 91 56 56-56 56-56-56Z" opacity=".67"/></g>
+    <path d="M61 247h178" stroke="#eebddc" stroke-opacity=".6"/>
+    <text text-anchor="middle" fill="#fff9ed" font-family="Georgia,serif" font-size="23" font-weight="bold">
+        <tspan x="150" y="284">TOÁN HỌC</tspan>
+        <tspan x="150" y="315">QUANH TA</tspan>
+    </text>
+    <text x="150" y="360" text-anchor="middle" fill="#eebddc" font-family="Arial,sans-serif" font-size="13" letter-spacing="1">Minh Kha</text>
+</svg>

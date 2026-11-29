@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+    <rect width="300" height="400" fill="#265259"/>
+    <rect x="13" y="13" width="274" height="374" rx="4" fill="none" stroke="#a1dbc9" stroke-opacity=".55"/>
+    <path d="M23 22h254v356H23z" fill="none" stroke="#a1dbc9" stroke-opacity=".19"/>
+    <text x="150" y="43" text-anchor="middle" fill="#a1dbc9" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BOOKVERSE</text>
+    <g fill="#a1dbc9" color="#a1dbc9"><circle cx="217" cy="95" r="32" opacity=".65"/><path d="M44 184q27-21 54 0t54 0t54 0t54 0M44 210q27-21 54 0t54 0t54 0t54 0" fill="none" stroke="currentColor" stroke-width="3"/><path d="M153 80v91h-61zm8 22 35 61h-35Z" opacity=".85"/></g>
+    <path d="M61 247h178" stroke="#a1dbc9" stroke-opacity=".6"/>
+    <text text-anchor="middle" fill="#fff9ed" font-family="Georgia,serif" font-size="23" font-weight="bold">
+        <tspan x="150" y="284">LẮNG NGHE</tspan>
+        <tspan x="150" y="315">ĐỂ HIỂU</tspan>
+    </text>
+    <text x="150" y="360" text-anchor="middle" fill="#a1dbc9" font-family="Arial,sans-serif" font-size="13" letter-spacing="1">An Nhiên</text>
+</svg>

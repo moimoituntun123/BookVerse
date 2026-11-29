@@ -60,6 +60,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    document.querySelectorAll('[data-book-variant-picker]').forEach((picker) => {
+        const select = picker.querySelector('[data-variant-select]');
+        const price = picker.querySelector('[data-variant-price]');
+        const original = picker.querySelector('[data-variant-original]');
+        const discount = picker.querySelector('[data-variant-discount]');
+        const covers = picker.querySelectorAll('[data-variant-cover]');
+
+        const updatePrice = () => {
+            const option = select.selectedOptions[0];
+            if (!option) return;
+
+            const hasDiscount = Number(option.dataset.discount) > 0;
+            price.textContent = option.dataset.price;
+            original.textContent = option.dataset.original;
+            original.hidden = !hasDiscount;
+            discount.textContent = `-${option.dataset.discount}%`;
+            discount.hidden = !hasDiscount;
+            covers.forEach((cover) => { cover.textContent = option.dataset.cover; });
+        };
+
+        select.addEventListener('change', updatePrice);
+        updatePrice();
+    });
+
     document.querySelectorAll('[data-quantity-picker]').forEach((picker) => {
         const input = picker.querySelector('input[type="number"]');
         const minus = picker.querySelector('[data-qty-minus]');
@@ -72,6 +96,49 @@ document.addEventListener('DOMContentLoaded', () => {
         minus?.addEventListener('click', () => update(-1));
         plus?.addEventListener('click', () => update(1));
     });
+
+    const couponForm = document.querySelector('[data-checkout-coupon]');
+    if (couponForm) {
+        const manualCode = couponForm.querySelector('[name="coupon"]');
+        const choices = couponForm.querySelectorAll('[name="selected_coupon"]');
+        manualCode.addEventListener('input', () => {
+            if (manualCode.value.trim()) choices.forEach((choice) => { choice.checked = false; });
+        });
+        choices.forEach((choice) => choice.addEventListener('change', () => {
+            if (choice.checked) manualCode.value = '';
+        }));
+    }
+
+    const removeDialog = document.querySelector('[data-cart-remove-dialog]');
+    if (removeDialog) {
+        const message = removeDialog.querySelector('[data-cart-remove-message]');
+        let pendingForm;
+
+        document.querySelectorAll('[data-cart-remove]').forEach((form) => {
+            form.addEventListener('submit', (event) => {
+                const { bookTitle, variantLabel } = form.dataset;
+                const prompt = `Bạn có muốn xóa “${bookTitle}” (${variantLabel}) khỏi giỏ hàng không?`;
+                if (typeof removeDialog.showModal !== 'function') {
+                    if (!window.confirm(prompt)) event.preventDefault();
+                    return;
+                }
+
+                event.preventDefault();
+                if (removeDialog.open) return;
+
+                pendingForm = form;
+                message.textContent = prompt;
+                removeDialog.returnValue = '';
+                removeDialog.showModal();
+            });
+        });
+
+        removeDialog.addEventListener('close', () => {
+            const form = pendingForm;
+            pendingForm = undefined;
+            if (removeDialog.returnValue === 'confirm') form?.submit();
+        });
+    }
 
     document.querySelectorAll('[data-cart-summary]').forEach((cart) => {
         const items = [...cart.querySelectorAll('[data-cart-item]')];

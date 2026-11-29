@@ -2,19 +2,66 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ShoppingCart;
+use App\Support\StorefrontCategories;
+use App\Support\VoucherCatalog;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class BookVerseController extends Controller
 {
-    private function books()
+    private function books(): Collection
     {
-        return collect(config('bookverse.books', []));
-    }
+        $activeVariants = DB::table('book_variants')->where('status', 1);
+        $books = DB::table('books')->where('books.status', 1)
+            ->whereIn('book_id', (clone $activeVariants)->select('book_id'))
+            ->orderBy('books.book_id')
+            ->get();
+        $ids = $books->pluck('book_id');
+        $variants = $activeVariants->whereIn('book_id', $ids)->orderBy('variant_id')
+            ->get()->map(function ($variant) {
+                $variant->label = collect([
+                    $variant->cover_type,
+                    $variant->volume_number === null ? null : 'Tập '.$variant->volume_number,
+                    $variant->publication_year,
+                ])->filter()->implode(' · ');
 
-    private function categories()
-    {
-        return collect(config('bookverse.categories', []));
+                return $variant;
+            })->groupBy('book_id');
+        $images = DB::table('book_images')->whereIn('book_id', $ids)
+            ->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('image_id')
+            ->get(['book_id', 'image_path'])->groupBy('book_id');
+        $categories = DB::table('book_category')->whereIn('book_id', $ids)
+            ->join('categories', 'categories.category_code', '=', 'book_category.category_code')
+            ->where('categories.status', 1)->orderBy('categories.category_code')
+            ->get(['book_category.book_id', 'categories.category_code'])->groupBy('book_id');
+
+        return $books->filter(fn ($book) => $variants->has($book->book_id))
+            ->map(function ($book) use ($images, $categories, $variants): array {
+                $gallery = $images->get($book->book_id, collect())->pluck('image_path')
+                    ->map(fn (string $path) => Str::after(ltrim($path, '/'), 'images/books/'));
+                $categoryCodes = $categories->get($book->book_id, collect())->pluck('category_code');
+                $bookVariants = $variants->get($book->book_id);
+                $defaultVariant = $bookVariants->first();
+
+                return [
+                    'slug' => $book->book_code,
+                    'title' => $book->book_name,
+                    'author' => $book->author,
+                    'description' => $book->description,
+                    'price' => (float) $defaultVariant->sale_price,
+                    'original_price' => (float) $defaultVariant->original_price,
+                    'variants' => $bookVariants,
+                    'cover' => $gallery->first() ?? 'placeholder.svg',
+                    'images' => $gallery->all(),
+                    'category' => $categoryCodes->first(),
+                    'categoryCodes' => $categoryCodes,
+                ];
+            });
     }
 
     public function index(Request $request)
@@ -22,10 +69,10 @@ class BookVerseController extends Controller
         $keyword = trim((string) $request->query('q', ''));
         $category = (string) $request->query('category', '');
         $books = $this->books();
-        $categories = $this->categories();
+        $categories = StorefrontCategories::active();
 
         $filtered = $books->filter(function ($book) use ($keyword, $category) {
-            if ($category !== '' && ($book['category'] ?? '') !== $category) {
+            if ($category !== '' && ! $book['categoryCodes']->containsStrict($category)) {
                 return false;
             }
 
@@ -44,7 +91,8 @@ class BookVerseController extends Controller
             'categories' => $categories,
             'results' => $filtered,
             'bestBooks' => $books->take(10),
-            'saleBooks' => $books->sortByDesc(fn ($book) => ($book['original_price'] - $book['price']) / $book['original_price'])->take(5)->values(),
+            'saleBooks' => $books->where('original_price', '>', 0)
+                ->sortByDesc(fn ($book) => ($book['original_price'] - $book['price']) / $book['original_price'])->take(5)->values(),
             'newBooks' => $books->reverse()->take(5)->values(),
             'spotlight' => $books->firstWhere('slug', 'cay-cam-ngot-cua-toi'),
         ]);
@@ -56,39 +104,61 @@ class BookVerseController extends Controller
         $book = $books->firstWhere('slug', $slug);
         abort_unless($book, 404);
 
+        $categories = StorefrontCategories::active();
+
         return view('storefront.show', [
             'book' => $book,
-            'categoryName' => $this->categories()->firstWhere('slug', $book['category'])['name'] ?? 'Sách',
-            'relatedBooks' => $books->where('category', $book['category'])->where('slug', '!=', $slug)->take(5),
+            'categories' => $categories,
+            'categoryName' => $categories->get($book['category'])['name'] ?? 'Sách',
+            'relatedBooks' => $books->where('slug', '!=', $slug)
+                ->filter(fn ($other) => $other['categoryCodes']->intersect($book['categoryCodes'])->isNotEmpty())->take(5),
         ]);
     }
 
     public function cart(Request $request)
     {
-        $stored = $request->session()->get('bookverse_cart', []);
-        $books = $this->books()->keyBy('slug');
-        $items = collect($stored)->map(function ($quantity, $slug) use ($books) {
-            $book = $books->get($slug);
-            if (! $book) {
-                return null;
-            }
-            $quantity = max(1, min(20, (int) $quantity));
-
-            return ['book' => $book, 'quantity' => $quantity, 'lineTotal' => $quantity * $book['price']];
-        })->filter()->values();
+        ShoppingCart::importSession($request);
+        $lines = $request->user() ? ShoppingCart::lines($request->user()->getKey()) : null;
+        $quantities = $lines?->map(fn ($line) => $line->quantity)->all() ?? $request->session()->get('bookverse_cart', []);
+        $items = $this->cartItems($quantities, $lines);
 
         $subtotal = $items->sum('lineTotal');
-        $shipping = $subtotal === 0 || $subtotal >= 250000 ? 0 : 30000;
+        $shipping = $subtotal <= 0 || $subtotal >= 250000 ? 0 : 30000;
 
         return view('storefront.cart', compact('items', 'subtotal', 'shipping'));
     }
 
     public function addToCart(Request $request, string $slug)
     {
-        abort_unless($this->books()->contains('slug', $slug), 404);
-        $validated = $request->validate(['quantity' => 'required|integer|min:1|max:20']);
+        $book = $this->books()->firstWhere('slug', $slug);
+        abort_unless($book, 404);
+        $validated = $request->validate([
+            'quantity' => 'required|integer|min:1|max:20',
+            'variant_id' => 'sometimes|required|integer|min:1',
+        ]);
+        $defaultVariant = $book['variants']->first();
+        $variant = isset($validated['variant_id'])
+            ? $book['variants']->firstWhere('variant_id', $validated['variant_id'])
+            : $defaultVariant;
+        if (! $variant) {
+            throw ValidationException::withMessages(['variant_id' => 'Biến thể đã chọn hiện không có bán.']);
+        }
+
+        if ($user = $request->user()) {
+            ShoppingCart::importSession($request);
+            ShoppingCart::add($user->getKey(), $variant->variant_id, $validated['quantity'], (string) $variant->sale_price);
+
+            return redirect()->route('cart')->with('success', 'Đã thêm sách vào giỏ hàng.');
+        }
+
         $cart = $request->session()->get('bookverse_cart', []);
-        $cart[$slug] = min(20, max(0, (int) ($cart[$slug] ?? 0)) + $validated['quantity']);
+        $key = $slug.'~'.$variant->variant_id;
+        $previousQuantity = (int) ($cart[$key] ?? 0);
+        if ($variant === $defaultVariant && isset($cart[$slug])) {
+            $previousQuantity += (int) $cart[$slug];
+            unset($cart[$slug]);
+        }
+        $cart[$key] = min(20, max(0, $previousQuantity) + $validated['quantity']);
         $request->session()->put('bookverse_cart', $cart);
 
         return redirect()->route('cart')->with('success', 'Đã thêm sách vào giỏ hàng.');
@@ -97,8 +167,18 @@ class BookVerseController extends Controller
     public function updateCart(Request $request, string $slug)
     {
         $validated = $request->validate(['quantity' => 'required|integer|min:1|max:20']);
+        if ($user = $request->user()) {
+            ShoppingCart::importSession($request);
+            $line = ShoppingCart::lines($user->getKey())->get($slug);
+            if ($line) {
+                ShoppingCart::setQuantity($user->getKey(), $line->variant_id, $validated['quantity']);
+            }
+
+            return redirect()->route('cart')->with('success', 'Đã cập nhật số lượng.');
+        }
+
         $cart = $request->session()->get('bookverse_cart', []);
-        if (array_key_exists($slug, $cart) && $this->books()->contains('slug', $slug)) {
+        if (array_key_exists($slug, $cart) && $this->cartItems([$slug => $cart[$slug]])->isNotEmpty()) {
             $cart[$slug] = $validated['quantity'];
             $request->session()->put('bookverse_cart', $cart);
         }
@@ -108,6 +188,16 @@ class BookVerseController extends Controller
 
     public function removeFromCart(Request $request, string $slug)
     {
+        if ($user = $request->user()) {
+            ShoppingCart::importSession($request);
+            $line = ShoppingCart::lines($user->getKey())->get($slug);
+            if ($line) {
+                ShoppingCart::setQuantity($user->getKey(), $line->variant_id, null);
+            }
+
+            return redirect()->route('cart')->with('success', 'Đã xóa sách khỏi giỏ hàng.');
+        }
+
         $cart = $request->session()->get('bookverse_cart', []);
         unset($cart[$slug]);
         $request->session()->put('bookverse_cart', $cart);
@@ -117,7 +207,7 @@ class BookVerseController extends Controller
 
     public function beginCheckout(Request $request)
     {
-        if (! $request->session()->has('demo_user')) {
+        if (! $request->user()) {
             return redirect()->route('login')->with('notice', 'Vui lòng đăng nhập để thanh toán.');
         }
 
@@ -126,22 +216,16 @@ class BookVerseController extends Controller
             'selected.*' => 'required|integer|min:1|max:20',
         ]);
 
-        $cart = $request->session()->get('bookverse_cart', []);
-        $selected = [];
-
-        foreach ($validated['selected'] as $slug => $quantity) {
-            if (! array_key_exists($slug, $cart)) {
-                continue;
-            }
-
-            $selected[$slug] = max(1, min(20, (int) $quantity));
-        }
+        ShoppingCart::importSession($request);
+        $lines = ShoppingCart::lines($request->user()->getKey());
+        $selected = array_intersect_key($validated['selected'], $lines->all());
 
         if ($selected === []) {
             return redirect()->route('cart')->withErrors(['checkout' => 'Vui lòng chọn ít nhất một sản phẩm.']);
         }
 
         $request->session()->put('bookverse_checkout', $selected);
+        $request->session()->put('bookverse_invoice_code', (string) Str::ulid());
         $request->session()->forget('bookverse_coupon');
 
         return redirect()->route('checkout');
@@ -149,8 +233,12 @@ class BookVerseController extends Controller
 
     public function checkout(Request $request)
     {
-        if (! $request->session()->has('demo_user')) {
+        if (! $request->user()) {
             return redirect()->route('login')->with('notice', 'Vui lòng đăng nhập để thanh toán.');
+        }
+
+        if ($invoice = $this->confirmedInvoice($request)) {
+            return redirect()->route('checkout.invoice', $invoice->invoice_code);
         }
 
         $summary = $this->checkoutSummary($request);
@@ -158,22 +246,149 @@ class BookVerseController extends Controller
             return redirect()->route('cart')->withErrors(['checkout' => 'Vui lòng chọn sản phẩm trước khi thanh toán.']);
         }
 
-        return view('storefront.checkout', $summary);
+        $customer = $request->user();
+        $request->session()->remember('bookverse_invoice_code', fn () => (string) Str::ulid());
+
+        return view('storefront.checkout', $summary + [
+            'customer' => $customer,
+            'missingContactFields' => collect([
+                'số điện thoại' => $customer->phone_number,
+                'địa chỉ nhận hàng' => $customer->address,
+            ])->filter(fn ($value) => blank($value))->keys()->implode(' và '),
+            'availableVouchers' => VoucherCatalog::available()
+                ->where('minimum_order_amount', '<=', $summary['subtotal'])
+                ->orderBy('voucher_code')
+                ->get(['voucher_code', 'voucher_name']),
+        ]);
+    }
+
+    public function confirmCheckout(Request $request)
+    {
+        if (! $request->user()) {
+            return redirect()->route('login')->with('notice', 'Vui lòng đăng nhập để thanh toán.');
+        }
+
+        if ($invoice = $this->confirmedInvoice($request)) {
+            return redirect()->route('checkout.invoice', $invoice->invoice_code);
+        }
+
+        $summary = $this->checkoutSummary($request);
+        if ($summary['items']->isEmpty()) {
+            return redirect()->route('cart')->withErrors(['checkout' => 'Vui lòng chọn sản phẩm trước khi thanh toán.']);
+        }
+
+        $details = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'phone_number' => ['required', 'string', 'max:20'],
+            'address' => ['required', 'string', 'max:255'],
+        ], [
+            'name.required' => 'Vui lòng nhập họ và tên người nhận.',
+            'phone_number.required' => 'Vui lòng nhập số điện thoại người nhận.',
+            'address.required' => 'Vui lòng nhập địa chỉ nhận hàng.',
+        ]);
+
+        $code = $request->session()->remember('bookverse_invoice_code', fn () => (string) Str::ulid());
+        $items = $summary['items']->map(fn ($item) => [
+            'title' => $item['book']['title'],
+            'variant' => $item['variant']->label,
+            'quantity' => $item['quantity'],
+            'unit_price' => $item['book']['price'],
+            'line_total' => $item['lineTotal'],
+        ]);
+        $subtotal = (int) round($summary['subtotal']);
+        $discount = (int) round($summary['discount']);
+        $shipping = (int) round($summary['shipping']);
+
+        try {
+            DB::table('checkout_invoices')->insert([
+                'invoice_code' => $code,
+                'customer_id' => $request->user()->getKey(),
+                'recipient_name' => $details['name'],
+                'phone_number' => $details['phone_number'],
+                'shipping_address' => $details['address'],
+                'items' => $items->toJson(JSON_THROW_ON_ERROR),
+                'voucher_code' => $summary['coupon'],
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'shipping' => $shipping,
+                'total' => (int) round($summary['total']),
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! $this->confirmedInvoice($request)) {
+                throw $exception;
+            }
+        }
+
+        return redirect()->route('checkout.invoice', $code);
+    }
+
+    public function showInvoice(Request $request, string $code)
+    {
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        $invoice = DB::table('checkout_invoices')
+            ->where('customer_id', $request->user()->getKey())
+            ->where('invoice_code', $code)->first();
+        abort_unless($invoice, 404);
+
+        $bankBin = (string) config('payment.bank_bin');
+        $accountNumber = (string) config('payment.account_number');
+        $accountName = (string) config('payment.account_name');
+        $qrUrl = null;
+
+        if ($invoice->total > 0 && $invoice->total <= 9999999999999
+            && preg_match('/^[0-9]{6}$/D', $bankBin) && preg_match('/^[0-9]{6,19}$/D', $accountNumber)) {
+            $parameters = ['amount' => $invoice->total, 'addInfo' => $invoice->invoice_code];
+            if ($accountName !== '') {
+                $parameters['accountName'] = $accountName;
+            }
+            $qrUrl = "https://img.vietqr.io/image/{$bankBin}-{$accountNumber}-compact2.svg?"
+                .http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        }
+
+        return response()->view('storefront.invoice', [
+            'invoice' => $invoice,
+            'items' => json_decode($invoice->items, true, flags: JSON_THROW_ON_ERROR),
+            'bankName' => config('payment.bank_name') ?: $bankBin,
+            'accountNumber' => $accountNumber,
+            'accountName' => $accountName,
+            'qrUrl' => $qrUrl,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function confirmedInvoice(Request $request): ?object
+    {
+        $code = $request->session()->get('bookverse_invoice_code');
+        if (! $code) {
+            return null;
+        }
+
+        return DB::table('checkout_invoices')
+            ->where('customer_id', $request->user()->getKey())
+            ->where('invoice_code', $code)->first();
     }
 
     public function applyCoupon(Request $request)
     {
-        if (! $request->session()->has('demo_user')) {
+        if (! $request->user()) {
             return redirect()->route('login');
         }
 
         $validated = $request->validate([
-            'coupon' => 'required|string|max:30',
+            'coupon' => 'required_without:selected_coupon|nullable|string|max:30',
+            'selected_coupon' => 'required_without:coupon|nullable|string|max:30',
+        ], [
+            'coupon.required_without' => 'Vui lòng nhập hoặc chọn một mã giảm giá.',
+            'selected_coupon.required_without' => 'Vui lòng nhập hoặc chọn một mã giảm giá.',
         ]);
 
-        $code = strtoupper(trim($validated['coupon']));
-        if (! in_array($code, ['BOOK10', 'FREESHIP'], true)) {
-            return back()->withErrors(['coupon' => 'Mã giảm giá không hợp lệ.']);
+        $code = strtoupper(trim($validated['coupon'] ?? $validated['selected_coupon']));
+        VoucherCatalog::deactivateUnavailable();
+        $subtotal = $this->checkoutSummary($request)['subtotal'];
+        if (! VoucherCatalog::available()->where('voucher_code', $code)->where('minimum_order_amount', '<=', $subtotal)->exists()) {
+            return back()->withErrors(['coupon' => 'Mã giảm giá không hợp lệ hoặc đơn hàng chưa đủ điều kiện.'])->withInput($validated);
         }
 
         $request->session()->put('bookverse_coupon', $code);
@@ -183,31 +398,70 @@ class BookVerseController extends Controller
 
     private function checkoutSummary(Request $request)
     {
-        $selected = $request->session()->get('bookverse_checkout', []);
+        ShoppingCart::importSession($request);
+        $lines = ShoppingCart::lines($request->user()->getKey());
+        $selected = array_intersect_key($request->session()->get('bookverse_checkout', []), $lines->all());
+        $items = $this->cartItems($selected, $lines);
+
+        $subtotal = $items->sum('lineTotal');
+        $coupon = $request->session()->get('bookverse_coupon');
+        $voucher = $coupon === null ? null : VoucherCatalog::available()
+            ->where('voucher_code', $coupon)->where('minimum_order_amount', '<=', $subtotal)->first();
+        $coupon = $voucher?->voucher_code;
+        $discount = 0;
+        $shipping = $subtotal <= 0 || $subtotal >= 250000 ? 0 : 30000;
+
+        if ($voucher) {
+            $eligibleAmount = $voucher->voucher_type === 'shipping' ? $shipping : $subtotal;
+            $rawDiscount = $voucher->voucher_type === 'fixed'
+                ? $voucher->discount_value
+                : $eligibleAmount * $voucher->discount_value / 100;
+            $value = (int) min($eligibleAmount, round($rawDiscount), $voucher->maximum_discount ?? $eligibleAmount);
+
+            if ($voucher->voucher_type === 'shipping') {
+                $shipping -= $value;
+            } else {
+                $discount = $value;
+            }
+        }
+        $total = max(0, $subtotal - $discount + $shipping);
+
+        return compact('items', 'subtotal', 'discount', 'shipping', 'coupon', 'total');
+    }
+
+    private function cartItems(array $quantities, ?Collection $persistedLines = null): Collection
+    {
+        if ($quantities === []) {
+            return collect();
+        }
+
         $books = $this->books()->keyBy('slug');
 
-        $items = collect($selected)->map(function ($quantity, $slug) use ($books) {
+        return collect($quantities)->map(function ($quantity, $key) use ($books, $persistedLines) {
+            [$slug, $variantId] = array_pad(explode('~', (string) $key, 2), 2, null);
             $book = $books->get($slug);
             if (! $book) {
                 return null;
             }
 
+            $variant = $variantId === null
+                ? $book['variants']->first()
+                : $book['variants']->first(fn ($variant) => (string) $variant->variant_id === $variantId);
+            if (! $variant) {
+                return null;
+            }
+
+            $book['price'] = (float) ($persistedLines?->get($key)?->unit_price ?? $variant->sale_price);
             $quantity = max(1, min(20, (int) $quantity));
 
             return [
+                'key' => $key,
                 'book' => $book,
+                'variant' => $variant,
                 'quantity' => $quantity,
                 'lineTotal' => $quantity * $book['price'],
             ];
         })->filter()->values();
-
-        $subtotal = $items->sum('lineTotal');
-        $coupon = $request->session()->get('bookverse_coupon');
-        $discount = $coupon === 'BOOK10' ? (int) round($subtotal * 0.10) : 0;
-        $shipping = $subtotal === 0 || $subtotal >= 250000 || $coupon === 'FREESHIP' ? 0 : 30000;
-        $total = max(0, $subtotal - $discount + $shipping);
-
-        return compact('items', 'subtotal', 'discount', 'shipping', 'coupon', 'total');
     }
 
     public function login()

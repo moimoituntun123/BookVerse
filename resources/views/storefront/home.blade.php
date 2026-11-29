@@ -23,10 +23,12 @@
                     <div class="relative z-10 max-w-[70%]"><p class="text-xs font-bold tracking-[.04em] text-[#d92a6c]">ƯU ĐÃI ĐẶC BIỆT</p><h2 class="mt-2 text-[18px] font-extrabold leading-snug text-[#562f45] sm:text-[23px]">Sách giảm giá<br>đến 35%</h2><span class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#d92a6c]">Xem ngay <x-icon name="arrow-right" class="h-3.5 w-3.5" /></span></div>
                     <img src="{{ asset('images/banners/banner-economics.png') }}" alt="Bìa sách kinh tế" class="absolute -bottom-7 right-3 h-[152px] w-auto object-contain rotate-[13deg] drop-shadow-lg sm:h-[172px]" />
                 </a>
+                @if ($categories->has('ngoai-ngu'))
                 <a href="{{ route('home', ['category'=>'ngoai-ngu']) }}" class="relative flex min-h-[165px] flex-col justify-center overflow-hidden rounded-xl bg-[#e8e8ff] px-5 py-6 sm:px-7">
                     <div class="relative z-10 max-w-[70%]"><p class="text-xs font-bold tracking-[.04em] text-[#6c58b0]">GÓC NGOẠI NGỮ</p><h2 class="mt-2 text-[18px] font-extrabold leading-snug text-[#4b3c7b] sm:text-[23px]">Sách học tiếng Anh<br>và ngoại ngữ</h2><span class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#6c58b0]">Khám phá <x-icon name="arrow-right" class="h-3.5 w-3.5" /></span></div>
                     <img src="{{ asset('images/banners/banner-foreign-language.jpg') }}" alt="Bìa sách học ngoại ngữ" class="absolute -bottom-7 right-3 h-[152px] w-auto object-contain rotate-[13deg] drop-shadow-lg sm:h-[172px]" />
                 </a>
+                @endif
             </div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-white px-4 py-4 sm:grid-cols-4 sm:px-6">
@@ -42,12 +44,18 @@
     <div class="rounded-xl bg-white p-5 sm:p-6">
         <div class="mb-5 flex items-end justify-between gap-3"><div><span class="section-eyebrow">KHÁM PHÁ BOOKVERSE</span><h2 class="section-title">Danh mục sách</h2></div><a href="{{ route('home') }}#danh-muc" class="inline-flex items-center gap-1 text-xs font-semibold text-[#d92768]">Tất cả <x-icon name="chevron-right" class="h-4 w-4" /></a></div>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7">
-            @foreach($categories as $cat)
+            @forelse($categories as $cat)
                 <a href="{{ route('home', ['category' => $cat['slug']]) }}" class="group flex flex-col items-center gap-2.5 rounded-lg px-1 py-2 text-center transition hover:bg-[#fff8fa] {{ $category === $cat['slug'] ? 'ring-1 ring-pink-200 bg-pink-50' : '' }}">
-                    <img src="{{ asset('images/categories/' . $cat['image']) }}" alt="" loading="lazy" class="h-[88px] w-[68px] rounded-md object-cover shadow-sm transition group-hover:-translate-y-0.5 sm:h-[100px] sm:w-[76px]">
+                    @if ($cat['image'])
+                        <img src="{{ asset('images/categories/' . $cat['image']) }}" alt="" loading="lazy" class="h-[88px] w-[68px] rounded-md object-cover shadow-sm transition group-hover:-translate-y-0.5 sm:h-[100px] sm:w-[76px]">
+                    @else
+                        <span class="grid h-[88px] w-[68px] place-items-center rounded-md bg-[#fff0f5] text-[#d92768] sm:h-[100px] sm:w-[76px]"><x-icon name="book" class="h-7 w-7" /></span>
+                    @endif
                     <span class="max-w-[115px] text-[12px] font-semibold leading-4 text-[#524e5b] sm:text-[13px]">{{ $cat['name'] }}</span>
                 </a>
-            @endforeach
+            @empty
+                <p class="col-span-full text-sm text-[#777482]">Hiện chưa có danh mục đang mở bán.</p>
+            @endforelse
         </div>
     </div>
 </section>

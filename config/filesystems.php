@@ -30,6 +30,11 @@ return [
 
     'disks' => [
 
+        'category_images' => [
+            'driver' => 'local',
+            'root' => public_path('images/categories'),
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),

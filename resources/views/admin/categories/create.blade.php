@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Thêm danh mục sách | BookVerse</title>
+    <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}">
+</head>
+<body>
+    <main class="content" style="max-width:760px;margin:0 auto">
+        <div class="header-row">
+            <div><h1 class="page-title">Thêm danh mục sách</h1></div>
+            <a class="btn" href="{{ route('admin.dashboard') }}">Về trang quản trị</a>
+        </div>
+
+        <section class="card pad">
+            @if (session('success'))
+                <p class="callout" role="status">{{ session('success') }}</p>
+            @endif
+            @if ($errors->any())
+                <ul class="callout" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            @endif
+            <form action="{{ route('admin.categories.store') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="category-code" class="form-label">Mã danh mục</label>
+                        <input id="category-code" class="form-control" name="category_code" value="{{ old('category_code') }}" maxlength="50" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="sach-thieu-nhi" required>
+                        <p class="form-help">Dùng chữ thường không dấu, chữ số và dấu gạch ngang.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="category-name" class="form-label">Tên danh mục</label>
+                        <input id="category-name" class="form-control" name="category_name" value="{{ old('category_name') }}" maxlength="150" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="category-image" class="form-label">Ảnh danh mục</label>
+                        <input id="category-image" class="form-control" type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+                        <p class="form-help">JPG, PNG hoặc WebP, tối đa 2 MB.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="category-status" class="form-label">Trạng thái</label>
+                        <select id="category-status" class="form-control" name="status" required>
+                            <option value="1" @selected(old('status', '1') === '1')>Đang mở bán</option>
+                            <option value="0" @selected(old('status') === '0')>Ngừng mở bán</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="grid-column:1 / -1">
+                        <label for="category-description" class="form-label">Mô tả</label>
+                        <textarea id="category-description" class="form-control" name="description" rows="4" maxlength="5000">{{ old('description') }}</textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:16px">Lưu danh mục</button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>
