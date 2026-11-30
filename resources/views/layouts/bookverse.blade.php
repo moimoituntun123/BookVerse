@@ -37,6 +37,10 @@
                     Voucher
                 </a>
                 @auth
+                    <a href="{{ route('orders.index') }}" @if(request()->routeIs('orders.*')) aria-current="page" @endif class="hidden flex-col items-center gap-0.5 text-xs font-semibold text-[#666574] hover:text-[#d92768] min-[380px]:flex sm:flex-row sm:gap-2 sm:text-sm">
+                        <x-icon name="receipt" class="h-5 w-5" />
+                        <span>Đơn hàng</span>
+                    </a>
                     <a href="{{ route('profile.edit') }}" class="group flex items-center gap-2 text-[#666574]">
                             @if(auth()->user()->avatar)
                                 <img src="{{ asset('storage/' . auth()->user()->avatar) }}" alt="" class="h-8 w-8 rounded-full object-cover">
@@ -48,7 +52,7 @@
                 @else
                     <a href="{{ route('login') }}" class="group flex items-center gap-2 text-[#666574] transition hover:text-[#e43b79]"><x-icon name="user" class="h-6 w-6" /><span class="hidden text-[13px] leading-tight lg:block">Tài khoản<span class="block font-semibold text-[#292935] group-hover:text-[#e43b79]">Đăng nhập</span></span></a>
                 @endauth
-                <a href="{{ route('cart') }}" class="group flex items-center gap-2 text-[#666574] transition hover:text-[#e43b79]"><span class="relative"><x-icon name="cart" class="h-7 w-7" />@if($cartCount > 0)<span class="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#e43b79] px-1 text-[10px] font-bold text-white">{{ $cartCount }}</span>@endif</span><span class="hidden text-[13px] leading-tight lg:block">Giỏ hàng<span class="block font-semibold text-[#292935] group-hover:text-[#e43b79]">{{ $cartCount }} sản phẩm</span></span></a>
+                <a href="{{ route('cart') }}" class="group flex items-center gap-2 text-[#666574] transition hover:text-[#e43b79]"><span class="relative"><x-icon name="cart" class="h-7 w-7" />@if($cartCount > 0)<span class="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#e43b79] px-1 text-[10px] font-bold text-white" data-cart-count>{{ $cartCount }}</span>@endif</span><span class="hidden text-[13px] leading-tight lg:block">Giỏ hàng<span class="block font-semibold text-[#292935] group-hover:text-[#e43b79]"><span data-cart-count>{{ $cartCount }}</span> sản phẩm</span></span></a>
                 <button type="button" class="rounded-lg p-1.5 text-[#292935] hover:bg-pink-50 md:hidden" data-menu-toggle aria-label="Mở menu" aria-expanded="false"><x-icon name="menu" class="h-6 w-6" /></button>
             </div>
         </div>
@@ -68,6 +72,9 @@
             </div>
             <div class="container-site hidden flex-wrap gap-4 border-t border-[#f2eef0] py-3 text-sm font-medium md:hidden" data-mobile-menu>
                 <a href="{{ route('home') }}" class="text-[#e43b79]">Trang chủ</a>
+                @auth
+                    <a href="{{ route('orders.index') }}" @if(request()->routeIs('orders.*')) aria-current="page" @endif class="min-[380px]:hidden">Đơn hàng</a>
+                @endauth
                 @foreach($categories as $cat)<a href="{{ route('home', ['category'=>$cat['slug']]) }}">{{ $cat['name'] }}</a>@endforeach
                 <a href="{{ route('register') }}">Đăng ký</a>
             </div>

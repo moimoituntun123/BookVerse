@@ -11,6 +11,21 @@ beforeEach(function () {
     $this->seed(BookCatalogSeeder::class);
 });
 
+it('saves an automatic quantity update for guests and signed-in customers', function (bool $signedIn) {
+    if ($signedIn) {
+        $this->actingAs(User::factory()->create());
+    }
+
+    $slug = 'nha-gia-kim';
+    $variantId = DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->value('variant_id');
+    $url = route('cart.update', $slug.'~'.$variantId);
+
+    $this->post(route('cart.add', $slug), ['quantity' => 1])->assertRedirect(route('cart'));
+    $this->patchJson($url, ['quantity' => 3])->assertNoContent();
+    $this->patchJson($url, ['quantity' => 21])->assertUnprocessable()->assertJsonValidationErrors('quantity');
+    $this->get(route('cart'))->assertOk()->assertSee('297.000đ');
+})->with([false, true]);
+
 it('shows active variants and carries each selected variant into checkout at its own price', function () {
     $this->actingAs(User::factory()->create());
     $slug = 'nha-gia-kim';
@@ -244,12 +259,19 @@ it('shows field errors when checkout contact details are incomplete', function (
         ->assertSee('Vui lòng nhập họ và tên người nhận.')
         ->assertSee('Vui lòng nhập số điện thoại người nhận.')
         ->assertSee('Vui lòng nhập địa chỉ nhận hàng.')
+        ->assertSee('name="note"', false)
         ->assertSee('Thông tin nhận hàng');
     $this->assertDatabaseCount('checkout_invoices', 0);
 });
 
-it('creates an invoice and a VietQR for the exact discounted total', function () {
-    $details = ['name' => 'Nguyễn Văn An', 'phone_number' => '0912345678', 'address' => '12 Nguyễn Huệ'];
+it('creates an invoice with the chosen payment method and shows VietQR only for bank transfer', function (string $method) {
+    $details = [
+        'name' => 'Nguyễn Văn An',
+        'phone_number' => '0912345678',
+        'address' => '12 Nguyễn Huệ',
+        'note' => "Vui lòng bọc chống sốc.\nSách dùng làm quà.",
+        'payment_method' => $method,
+    ];
     $customer = User::factory()->create();
     config([
         'payment.bank_bin' => '970422',
@@ -258,11 +280,18 @@ it('creates an invoice and a VietQR for the exact discounted total', function ()
         'payment.account_name' => null,
     ]);
 
-    $response = $this->actingAs($customer)->withSession([
+    $this->actingAs($customer)->withSession([
         'bookverse_cart' => ['nha-gia-kim' => 1],
         'bookverse_checkout' => ['nha-gia-kim' => 1],
         'bookverse_coupon' => 'BOOK10',
-    ])->post(route('checkout.confirm'), $details);
+    ])->get(route('checkout'))->assertOk()
+        ->assertSee('name="payment_method" value="bank_transfer"', false)
+        ->assertSee('name="payment_method" value="cod"', false);
+
+    $this->from(route('checkout'))->post(route('checkout.confirm'), array_replace($details, ['payment_method' => 'unknown']))
+        ->assertSessionHasErrors(['payment_method']);
+    $this->assertDatabaseCount('orders', 0);
+    $response = $this->post(route('checkout.confirm'), $details);
 
     $invoice = DB::table('checkout_invoices')->sole();
     $url = route('checkout.invoice', $invoice->invoice_code);
@@ -273,19 +302,41 @@ it('creates an invoice and a VietQR for the exact discounted total', function ()
         'voucher_code' => 'BOOK10',
         'total' => 119100,
     ]);
+    $this->assertDatabaseHas('orders', [
+        'order_code' => $invoice->invoice_code,
+        'customer_id' => $customer->getKey(),
+        'staff_id' => null,
+        'shipping_address' => $details['address'],
+        'ordered_at' => $invoice->created_at,
+        'subtotal' => 99000,
+        'shipping' => 30000,
+        'discount' => 9900,
+        'total' => 119100,
+        'status' => 'pending',
+        'payment_method' => $method,
+        'note' => $details['note'],
+    ]);
 
-    $this->get($url)->assertOk()
+    $invoicePage = $this->get($url)->assertOk()
         ->assertSee('Hóa đơn thanh toán')
         ->assertSee('Nhà Giả Kim')
         ->assertSee('0912345678')
         ->assertSee('12 Nguyễn Huệ')
-        ->assertSee('119.100đ')
-        ->assertSee('https://img.vietqr.io/image/970422-0123456789-compact2.svg?amount=119100&amp;addInfo='.$invoice->invoice_code, false);
+        ->assertSee('119.100đ');
+
+    if ($method === 'bank_transfer') {
+        $invoicePage->assertSee('https://img.vietqr.io/image/970422-0123456789-compact2.svg?amount=119100&amp;addInfo='.$invoice->invoice_code, false);
+    } else {
+        $invoicePage->assertSee('Bạn thanh toán trực tiếp khi nhận hàng.')
+            ->assertDontSee('img.vietqr.io')
+            ->assertDontSee('0123456789');
+    }
 
     $this->post(route('checkout.confirm'), $details)->assertRedirect($url);
     $this->assertDatabaseCount('checkout_invoices', 1);
+    $this->assertDatabaseCount('orders', 1);
     $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
-});
+})->with(['bank_transfer', 'cod']);
 
 it('ignores a previously applied voucher after it is disabled', function () {
     DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['status' => 0]);

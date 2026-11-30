@@ -3,6 +3,7 @@
     @switch($name)
         @case('search') <circle cx="10.8" cy="10.8" r="7.1"/><path d="m16.2 16.2 4.1 4.1"/> @break
         @case('cart') <path d="M3 4h2l2 11h12l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/> @break
+        @case('receipt') <path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Zm4 5h6m-6 4h6"/> @break
         @case('user') <circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/> @break
         @case('heart') <path d="M20.5 8.5c0 4.4-8.5 10-8.5 10s-8.5-5.6-8.5-10A4.7 4.7 0 0 1 12 5.9a4.7 4.7 0 0 1 8.5 2.6Z"/> @break
         @case('menu') <path d="M4 6h16M4 12h16M4 18h16"/> @break

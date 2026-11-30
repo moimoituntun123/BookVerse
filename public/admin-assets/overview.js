@@ -2,27 +2,76 @@ import { badge, button, compact, esc, header, icon, stat } from './ui.js';
 import { users, roleLabels } from './users.js';
 import { vouchers, getStatusVoucher } from './vouchers.js';
 
-const revenue={week:{labels:['T2','T3','T4','T5','T6','T7','CN'],current:[9,12,10,14,13,17,16],previous:[7,8,9,10,10,12,11],unit:'triệu đồng'},month:{labels:['01-05','06-10','11-15','16-20','21-25','26-31'],current:[38,46,55,49,64,70],previous:[35,38,43,45,53,56],unit:'triệu đồng'},year:{labels:['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'],current:[42,48,51,59,63,68,73,82,89,104,112,118],previous:[35,37,44,48,51,57,62,68,73,81,88,97],unit:'triệu đồng'}};
-const ordersSummary=[{label:'Hoàn thành',value:278,color:'#e55b8f'},{label:'Đang giao',value:67,color:'#eea1be'},{label:'Chờ xử lý',value:31,color:'#f3d1df'},{label:'Hủy / hoàn',value:14,color:'#ddd9e5'}];
+const { orderMetrics } = JSON.parse(document.body.dataset.dashboard);
+const statusColors = {
+    pending: '#e3a54e',
+    confirmed: '#6e98d9',
+    packed: '#8e79cf',
+    shipping: '#d9608f',
+    completed: '#4b9f79',
+    canceled: '#c9535b',
+    returned: '#887c96',
+};
+const ordersSummary = Object.entries(orderMetrics.statusCounts).map(([status, count]) => {
+    const label = Object.hasOwn(orderMetrics.statusLabels, status) ? orderMetrics.statusLabels[status] : status;
+    const color = Object.hasOwn(statusColors, status) ? statusColors[status] : '#a39bab';
+    return { status, label, color, value: Number(count) };
+});
+const orderTotal = ordersSummary.reduce((sum, order) => sum + order.value, 0);
 const bestBooks=[{title:'Nhà giả kim',units:95},{title:'Thói quen nguyên tử',units:78},{title:'Cây cam ngọt của tôi',units:64},{title:'Đắc nhân tâm',units:51}];
 
 const baseStats=()=>[
  stat('Tài khoản người dùng',compact(users.length),'<span class="trend">●</span> Đang quản lý', 'users','pink'),
  stat('Nhân viên',compact(users.filter(u=>u.role==='NHAN_VIEN').length),'Tài khoản nhân viên', 'shield','blue'),
  stat('Voucher đang áp dụng',compact(vouchers.filter(v=>getStatusVoucher(v)==='active').length),'Trong thời hạn sử dụng','ticket','amber'),
- stat('Doanh thu tháng mẫu','322,0 tr','<span class="trend">↑ 12,8%</span> so với tháng trước','chart','green')
+ stat('Doanh thu tháng này', compact(orderMetrics.monthRevenue) + ' ₫', 'Tổng tiền đơn hoàn thành trong tháng', 'chart', 'green')
 ].join('');
-function lineChart(p=period){const data=revenue[p],W=710,H=240,L=46,R=17,T=18,B=43,aw=W-L-R,ah=H-T-B,max=Math.ceil(Math.max(...data.current,...data.previous)*1.13/10)*10,n=data.labels.length;
- const xx=i=>L+(n===1?aw/2:i*aw/(n-1)),yy=v=>T+ah*(1-v/max);
- const grid=[0,.25,.5,.75,1].map(t=>`<line x1="${L}" y1="${(T+ah*(1-t)).toFixed(1)}" x2="${W-R}" y2="${(T+ah*(1-t)).toFixed(1)}" stroke="#f0edf2" stroke-dasharray="3 4"/><text x="${L-13}" y="${(T+ah*(1-t)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#aaa3ae">${Math.round(max*t)}</text>`).join('');
- const points=values=>values.map((v,i)=>`${xx(i).toFixed(1)},${yy(v).toFixed(1)}`).join(' ');
- const area=data.current.map((v,i)=>`${i===0?'M':'L'}${xx(i).toFixed(1)} ${yy(v).toFixed(1)}`).join(' ')+` L${xx(n-1)} ${T+ah} L${xx(0)} ${T+ah} Z`;
- return `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ doanh thu minh họa theo ${p}"><defs><linearGradient id="pink-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e96296" stop-opacity=".2"/><stop offset="1" stop-color="#e96296" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#pink-area)"/><polyline points="${points(data.previous)}" stroke="#efb3c9" stroke-width="3" stroke-dasharray="6 6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${points(data.current)}" stroke="#db3b76" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${data.current.map((v,i)=>`<circle cx="${xx(i)}" cy="${yy(v)}" r="4.4" fill="#fff" stroke="#da3c76" stroke-width="2.4"><title>${esc(data.labels[i])}: ${v} triệu đồng (minh họa)</title></circle>`).join('')}${data.labels.map((x,i)=>`<text x="${xx(i)}" y="${H-16}" text-anchor="middle" font-size="11" fill="#9b94a0">${esc(x)}</text>`).join('')}</svg></div><div class="chart-legend"><span><i class="legend-dot"></i>Kỳ đang xem</span><span><i class="legend-dot light"></i>Kỳ so sánh</span><span style="margin-left:auto">Đơn vị: triệu đồng · Dữ liệu mẫu</span></div>`;
+function lineChart(selectedPeriod = period) {
+    const buckets = orderMetrics.revenue[selectedPeriod];
+    const width = 710, height = 240, left = 62, right = 30, top = 18, bottom = 43;
+    const plotHeight = height - top - bottom;
+    const maxValue = Math.max(1000, ...buckets.flatMap(({ total, books }) => [total, books]));
+    const unit = maxValue >= 1000000 ? 1000000 : 1000;
+    const unitLabel = unit === 1000000 ? 'triệu đồng' : 'nghìn đồng';
+    const max = Math.ceil(maxValue / unit) * unit;
+    const x = index => left + index * (width - left - right) / (buckets.length - 1);
+    const y = value => top + plotHeight * (1 - value / max);
+    const grid = [0, .25, .5, .75, 1].map(fraction => {
+        const value = max * fraction;
+        return `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" stroke="#ece8ee"/><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end" font-size="11" fill="#756c79">${compact(value / unit)}</text>`;
+    }).join('');
+    const series = [
+        ['total', 'Tổng doanh thu', '#db3b76', 'none'],
+        ['books', 'Doanh thu bán sách', '#4269ad', '5 5'],
+    ];
+    const lines = series.map(([key, , color, dash]) => {
+        const points = buckets.map((bucket, index) => `${x(index)},${y(bucket[key])}`).join(' ');
+        return `<polyline points="${points}" stroke="${color}" stroke-width="3" stroke-dasharray="${dash}" fill="none"/>`;
+    }).join('');
+    const labels = buckets.map((bucket, index) => `
+        <text x="${x(index)}" y="${height - 16}" text-anchor="middle" font-size="10" fill="#756c79">${esc(bucket.label)}</text>
+        <circle cx="${x(index)}" cy="${y(bucket.total)}" r="4" fill="#db3b76"><title>${esc(bucket.label)} · Tổng doanh thu ${compact(bucket.total)} ₫ · Doanh thu bán sách ${compact(bucket.books)} ₫</title></circle>
+        <circle cx="${x(index)}" cy="${y(bucket.books)}" r="2.5" fill="#4269ad" pointer-events="none"/>
+    `).join('');
+    return `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Biểu đồ tổng doanh thu và doanh thu bán sách">${grid}${lines}${labels}</svg></div>
+        <div class="chart-legend">${series.map(([, label, color]) => `<span><i class="legend-dot" style="background:${color}"></i>${label}</span>`).join('')}<span style="margin-left:auto">Đơn vị ${unitLabel}</span></div>`;
 }
 function chartToggle(){return `<div class="pill-switch" aria-label="Khoảng thời gian"><button data-period="week" class="${period==='week'?'active':''}">7 ngày</button><button data-period="month" class="${period==='month'?'active':''}">30 ngày</button><button data-period="year" class="${period==='year'?'active':''}">12 tháng</button></div>`;}
-function donut(){const total=ordersSummary.reduce((s,i)=>s+i.value,0);let offset=0;const pieces=ordersSummary.map(x=>{const angle=360*x.value/total;const start=offset;offset+=angle;return `${x.color} ${start.toFixed(2)}deg ${offset.toFixed(2)}deg`}).join(',');return `<div class="donut-wrap"><div class="donut" style="border-radius:50%;background:conic-gradient(${pieces})"><div class="donut-hole"><div class="donut-total">${total}</div><div class="donut-label">Đơn hàng mẫu</div></div></div><div class="donut-legend">${ordersSummary.map(x=>`<div class="donut-line"><span><i style="background:${x.color}"></i>${x.label}</span><strong>${x.value}</strong></div>`).join('')}</div></div>`;}
-function overview(){return header('Bảng điều khiển','Chủ nhật, 01 tháng 11 năm 2026 · Theo dõi tình hình hoạt động của BookVerse.',button('Xuất báo cáo','export-report',false,'download'))+`<div class="stat-grid">${baseStats()}</div><div class="overview-grid"><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Doanh thu bán sách</h2><p class="panel-desc">So sánh hiệu quả kinh doanh theo kỳ (dữ liệu minh họa)</p></div>${chartToggle()}</div>${lineChart()}</section><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Tình trạng đơn hàng</h2><p class="panel-desc">Tổng hợp các trạng thái xử lý</p></div><button class="link" data-view="reports">Chi tiết ${icon('chevron')}</button></div>${donut()}<div class="callout"><strong>Thông tin quản trị</strong> · Các số liệu doanh thu và đơn hàng là dữ liệu mô phỏng, không lấy từ website thực tế.</div></section></div><div class="bottom-grid"><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Tài khoản gần đây</h2><p class="panel-desc">Các tài khoản có mã mới nhất</p></div><button data-view="users" class="link">Xem tất cả ${icon('chevron')}</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>Họ tên</th><th>Vai trò</th><th>Điện thoại</th><th>Trạng thái</th></tr></thead><tbody>${users.slice(0,5).map(u=>`<tr><td><div class="strong">${esc(u.name)}</div><div class="small">${esc(u.email)}</div></td><td>${esc(roleLabels[u.role])}</td><td>${esc(u.phone || '—')}</td><td>${u.status==='active'?badge('Hoạt động','green'):badge('Đã khóa','red')}</td></tr>`).join('')}</tbody></table></div></section><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Truy cập nhanh</h2><p class="panel-desc">Những công việc quản trị thường dùng</p></div></div><div class="quick-grid"><button class="quick-action" data-action="add-user"><span class="quick-icon">${icon('users')}</span><span><strong>Thêm người dùng</strong><small>Cấp tài khoản mới</small></span></button><button class="quick-action" data-view="roles"><span class="quick-icon">${icon('shield')}</span><span><strong>Phân quyền</strong><small>Điều chỉnh quyền hạn</small></span></button><button class="quick-action" data-action="add-voucher"><span class="quick-icon">${icon('ticket')}</span><span><strong>Tạo voucher</strong><small>Thiết lập ưu đãi</small></span></button><button class="quick-action" data-view="reports"><span class="quick-icon">${icon('chart')}</span><span><strong>Xem báo cáo</strong><small>Thống kê tổng hợp</small></span></button></div><div class="callout"><strong>Lưu ý phân quyền:</strong> Vai trò quản trị được quản lý riêng; quyền của nhân viên kho và nhân viên xử lý đơn cần kiểm tra tại máy chủ.</div></section></div>`;}
+function donut() {
+    if (orderTotal === 0) return '<p class="panel-desc">Chưa có đơn hàng.</p>';
+
+    let offset = 0;
+    const pieces = ordersSummary.map(({ color, value }) => {
+        const start = offset;
+        offset += 100 * value / orderTotal;
+        return `${color} ${start}% ${offset}%`;
+    }).join(',');
+    return `<div class="donut-wrap"><div class="donut" style="border-radius:50%;background:conic-gradient(${pieces})"><div class="donut-hole">
+        <div class="donut-total">${compact(orderTotal)}</div><div class="donut-label">Đơn hàng</div>
+        </div></div><div class="donut-legend">${ordersSummary.map(({ color, label, value }) => `<div class="donut-line"><span><i style="background:${color}"></i>${esc(label)}</span><strong>${compact(value)}</strong></div>`).join('')}</div></div>`;
+}
+function overview(){return header('Bảng điều khiển','Theo dõi doanh thu và tình trạng đơn hàng của BookVerse.',button('Xuất báo cáo','export-report',false,'download'))+`<div class="stat-grid">${baseStats()}</div><div class="overview-grid"><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Doanh thu</h2><p class="panel-desc">Đơn hoàn thành theo ngày đặt. Tiền sách tính trước giảm giá và phí giao hàng.</p></div>${chartToggle()}</div>${lineChart()}</section><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Tình trạng đơn hàng</h2><p class="panel-desc">Tổng hợp các trạng thái xử lý</p></div><button class="link" data-view="reports">Chi tiết ${icon('chevron')}</button></div>${donut()}</section></div><div class="bottom-grid"><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Tài khoản gần đây</h2><p class="panel-desc">Các tài khoản có mã mới nhất</p></div><button data-view="users" class="link">Xem tất cả ${icon('chevron')}</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>Họ tên</th><th>Vai trò</th><th>Điện thoại</th><th>Trạng thái</th></tr></thead><tbody>${users.slice(0,5).map(u=>`<tr><td><div class="strong">${esc(u.name)}</div><div class="small">${esc(u.email)}</div></td><td>${esc(roleLabels[u.role])}</td><td>${esc(u.phone || '—')}</td><td>${u.status==='active'?badge('Hoạt động','green'):badge('Đã khóa','red')}</td></tr>`).join('')}</tbody></table></div></section><section class="card pad"><div class="panel-head"><div><h2 class="panel-title">Truy cập nhanh</h2><p class="panel-desc">Những công việc quản trị thường dùng</p></div></div><div class="quick-grid"><button class="quick-action" data-action="add-user"><span class="quick-icon">${icon('users')}</span><span><strong>Thêm người dùng</strong><small>Cấp tài khoản mới</small></span></button><button class="quick-action" data-view="roles"><span class="quick-icon">${icon('shield')}</span><span><strong>Phân quyền</strong><small>Điều chỉnh quyền hạn</small></span></button><button class="quick-action" data-action="add-voucher"><span class="quick-icon">${icon('ticket')}</span><span><strong>Tạo voucher</strong><small>Thiết lập ưu đãi</small></span></button><button class="quick-action" data-view="reports"><span class="quick-icon">${icon('chart')}</span><span><strong>Xem báo cáo</strong><small>Thống kê tổng hợp</small></span></button></div><div class="callout"><strong>Lưu ý phân quyền:</strong> Vai trò quản trị được quản lý riêng; quyền của nhân viên kho và nhân viên xử lý đơn cần kiểm tra tại máy chủ.</div></section></div>`;}
 
 let period = "month";
 function setPeriod(value) { period = value; }
-export { overview, setPeriod, chartToggle, lineChart, ordersSummary, bestBooks };
+export { overview, setPeriod, chartToggle, lineChart, ordersSummary, orderTotal, orderMetrics, bestBooks };

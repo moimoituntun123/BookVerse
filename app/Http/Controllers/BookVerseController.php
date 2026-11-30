@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DashboardOrderMetrics;
 use App\Support\ShoppingCart;
 use App\Support\StorefrontCategories;
 use App\Support\VoucherCatalog;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -174,13 +176,26 @@ class BookVerseController extends Controller
                 ShoppingCart::setQuantity($user->getKey(), $line->variant_id, $validated['quantity']);
             }
 
+            if ($request->expectsJson()) {
+                abort_unless($line, 404);
+
+                return response()->noContent();
+            }
+
             return redirect()->route('cart')->with('success', 'Đã cập nhật số lượng.');
         }
 
         $cart = $request->session()->get('bookverse_cart', []);
-        if (array_key_exists($slug, $cart) && $this->cartItems([$slug => $cart[$slug]])->isNotEmpty()) {
+        $exists = array_key_exists($slug, $cart) && $this->cartItems([$slug => $cart[$slug]])->isNotEmpty();
+        if ($exists) {
             $cart[$slug] = $validated['quantity'];
             $request->session()->put('bookverse_cart', $cart);
+        }
+
+        if ($request->expectsJson()) {
+            abort_unless($exists, 404);
+
+            return response()->noContent();
         }
 
         return redirect()->route('cart')->with('success', 'Đã cập nhật số lượng.');
@@ -281,10 +296,16 @@ class BookVerseController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'phone_number' => ['required', 'string', 'max:20'],
             'address' => ['required', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['sometimes', 'required', 'in:cod,bank_transfer'],
         ], [
             'name.required' => 'Vui lòng nhập họ và tên người nhận.',
             'phone_number.required' => 'Vui lòng nhập số điện thoại người nhận.',
             'address.required' => 'Vui lòng nhập địa chỉ nhận hàng.',
+            'note.string' => 'Ghi chú phải là văn bản.',
+            'note.max' => 'Ghi chú không được vượt quá 500 ký tự.',
+            'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',
+            'payment_method.in' => 'Phương thức thanh toán không hợp lệ.',
         ]);
 
         $code = $request->session()->remember('bookverse_invoice_code', fn () => (string) Str::ulid());
@@ -298,21 +319,37 @@ class BookVerseController extends Controller
         $subtotal = (int) round($summary['subtotal']);
         $discount = (int) round($summary['discount']);
         $shipping = (int) round($summary['shipping']);
+        $total = (int) round($summary['total']);
+
+        $order = [
+            'customer_id' => $request->user()->getKey(),
+            'shipping_address' => $details['address'],
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'shipping' => $shipping,
+            'total' => $total,
+        ];
 
         try {
-            DB::table('checkout_invoices')->insert([
-                'invoice_code' => $code,
-                'customer_id' => $request->user()->getKey(),
-                'recipient_name' => $details['name'],
-                'phone_number' => $details['phone_number'],
-                'shipping_address' => $details['address'],
-                'items' => $items->toJson(JSON_THROW_ON_ERROR),
-                'voucher_code' => $summary['coupon'],
-                'subtotal' => $subtotal,
-                'discount' => $discount,
-                'shipping' => $shipping,
-                'total' => (int) round($summary['total']),
-            ]);
+            DB::transaction(function () use ($order, $code, $details, $items, $summary): void {
+                $orderedAt = now();
+
+                DB::table('checkout_invoices')->insert($order + [
+                    'invoice_code' => $code,
+                    'recipient_name' => $details['name'],
+                    'phone_number' => $details['phone_number'],
+                    'items' => $items->toJson(JSON_THROW_ON_ERROR),
+                    'voucher_code' => $summary['coupon'],
+                    'created_at' => $orderedAt,
+                ]);
+
+                DB::table('orders')->insert($order + [
+                    'order_code' => $code,
+                    'ordered_at' => $orderedAt,
+                    'note' => $details['note'] ?? null,
+                    'payment_method' => $details['payment_method'] ?? 'bank_transfer',
+                ]);
+            });
         } catch (UniqueConstraintViolationException $exception) {
             if (! $this->confirmedInvoice($request)) {
                 throw $exception;
@@ -329,16 +366,24 @@ class BookVerseController extends Controller
         }
 
         $invoice = DB::table('checkout_invoices')
-            ->where('customer_id', $request->user()->getKey())
-            ->where('invoice_code', $code)->first();
+            ->leftJoin('orders', function (JoinClause $join): void {
+                $join->on('orders.order_code', '=', 'checkout_invoices.invoice_code')
+                    ->on('orders.customer_id', '=', 'checkout_invoices.customer_id');
+            })
+            ->where('checkout_invoices.customer_id', $request->user()->getKey())
+            ->where('checkout_invoices.invoice_code', $code)
+            ->first(['checkout_invoices.*', 'orders.status', 'orders.payment_method']);
         abort_unless($invoice, 404);
+
+        $status = $invoice->status;
+        $isCashOnDelivery = $invoice->payment_method === 'cod';
 
         $bankBin = (string) config('payment.bank_bin');
         $accountNumber = (string) config('payment.account_number');
         $accountName = (string) config('payment.account_name');
         $qrUrl = null;
 
-        if ($invoice->total > 0 && $invoice->total <= 9999999999999
+        if (! $isCashOnDelivery && $status !== 'canceled' && $invoice->total > 0 && $invoice->total <= 9999999999999
             && preg_match('/^[0-9]{6}$/D', $bankBin) && preg_match('/^[0-9]{6,19}$/D', $accountNumber)) {
             $parameters = ['amount' => $invoice->total, 'addInfo' => $invoice->invoice_code];
             if ($accountName !== '') {
@@ -355,6 +400,9 @@ class BookVerseController extends Controller
             'accountNumber' => $accountNumber,
             'accountName' => $accountName,
             'qrUrl' => $qrUrl,
+            'isCanceled' => $status === 'canceled',
+            'isCashOnDelivery' => $isCashOnDelivery,
+            'statusLabel' => DashboardOrderMetrics::STATUS_LABELS[$status] ?? $status,
         ])->header('Cache-Control', 'private, no-store');
     }
 

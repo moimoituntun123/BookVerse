@@ -150,10 +150,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const freeShippingElement = cart.querySelector('[data-cart-free-shipping]');
         const checkoutButton = cart.querySelector('[data-cart-checkout]');
         const selectedInputs = cart.querySelector('[data-cart-selected-inputs]');
+        const csrfToken = cart.querySelector('[data-cart-checkout-form] [name="_token"]').value;
+        const quantities = [...cart.querySelectorAll('[data-cart-quantity]')];
+        const cartCounts = document.querySelectorAll('[data-cart-count]');
+        const removeButtons = cart.querySelectorAll('[data-cart-remove] button');
+        const savedQuantities = new Map(quantities.map((input) => [input, input.valueAsNumber]));
         const isAuthenticated = cart.dataset.cartAuthenticated === 'true';
         const formatMoney = (amount) => `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
+        let saveTimer;
+        let saving = false;
 
         const updateSummary = () => {
+            const hasPendingSave = saving || quantities.some((input) =>
+                input.validity.valid && input.valueAsNumber !== savedQuantities.get(input));
+            removeButtons.forEach((button) => { button.disabled = hasPendingSave; });
             let subtotal = 0;
             let selectedCount = 0;
             if (selectedInputs) selectedInputs.innerHTML = '';
@@ -163,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const quantity = item.querySelector('[data-cart-quantity]');
                 const line = item.querySelector('[data-cart-line]');
                 const price = Number(item.dataset.price) || 0;
-                const itemQuantity = Math.max(1, Math.min(20, Number.parseInt(quantity?.value || '1', 10) || 1));
+                const itemQuantity = quantity.validity.valid ? quantity.valueAsNumber : savedQuantities.get(quantity);
                 const amount = price * itemQuantity;
 
                 if (line) line.textContent = formatMoney(amount);
@@ -209,7 +219,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (checkoutButton) {
-                const canSubmit = selectedCount > 0 && isAuthenticated;
+                const hasInvalidQuantity = quantities.some((input) => !input.validity.valid);
+                const canSubmit = selectedCount > 0 && isAuthenticated && !hasPendingSave && !hasInvalidQuantity;
                 checkoutButton.disabled = !canSubmit;
                 checkoutButton.classList.toggle('cursor-not-allowed', !canSubmit);
                 checkoutButton.classList.toggle('opacity-60', !canSubmit);
@@ -233,8 +244,57 @@ document.addEventListener('DOMContentLoaded', () => {
                 updateSummary();
             });
         });
-        cart.querySelectorAll('[data-cart-quantity]').forEach((quantity) => {
-            quantity.addEventListener('input', updateSummary);
+        const saveQuantities = async () => {
+            clearTimeout(saveTimer);
+            if (saving) return;
+
+            saving = true;
+            updateSummary();
+            let input;
+            while ((input = quantities.find((field) =>
+                field.validity.valid && field.valueAsNumber !== savedQuantities.get(field)))) {
+                const quantity = input.valueAsNumber;
+                const status = input.parentElement.querySelector('[data-cart-quantity-status]');
+                status.textContent = 'Đang cập nhật…';
+                status.classList.remove('text-red-700');
+
+                try {
+                    const response = await fetch(input.dataset.updateUrl, {
+                        method: 'PATCH',
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ quantity }),
+                        keepalive: true,
+                    });
+                    if (response.status !== 204) throw new Error('Cart update failed');
+
+                    savedQuantities.set(input, quantity);
+                    const count = [...savedQuantities.values()].reduce((total, value) => total + value, 0);
+                    cartCounts.forEach((element) => { element.textContent = count; });
+                    status.textContent = '';
+                } catch {
+                    if (input.valueAsNumber === quantity) input.value = savedQuantities.get(input);
+                    status.textContent = 'Không thể cập nhật. Vui lòng thử lại.';
+                    status.classList.add('text-red-700');
+                }
+            }
+            saving = false;
+            updateSummary();
+        };
+
+        quantities.forEach((input) => {
+            input.addEventListener('input', () => {
+                const status = input.parentElement.querySelector('[data-cart-quantity-status]');
+                status.textContent = input.validity.valid ? '' : 'Nhập số nguyên từ 1 đến 20.';
+                status.classList.toggle('text-red-700', !input.validity.valid);
+                updateSummary();
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(saveQuantities, 350);
+            });
+            input.addEventListener('change', saveQuantities);
         });
 
         updateSummary();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -9,7 +10,9 @@ use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BookVerseController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +74,9 @@ Route::post('/dang-xuat', [LoginController::class, 'logout'])
 Route::get('/voucher', [VoucherController::class, 'index'])->name('vouchers.index');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/don-hang', [OrderController::class, 'index'])->name('orders.index');
+    Route::patch('/don-hang/{code}/huy', [OrderController::class, 'cancel'])->whereUlid('code')->name('orders.cancel');
+
     Route::post('/voucher/{code}/nhan', [VoucherController::class, 'claim'])->name('vouchers.claim');
 
     Route::get('/tai-khoan', [ProfileController::class, 'edit'])
@@ -81,18 +87,25 @@ Route::middleware('auth')->group(function () {
 });
 
 // NHÂN VIÊN
-Route::view('/nhan-vien', 'staff.dashboard')
+Route::get('/nhan-vien', StaffDashboardController::class)
     ->middleware(EnsureRole::class.':staff')
     ->name('staff.dashboard');
+Route::prefix('nhan-vien')->name('staff.')->middleware(EnsureRole::class.':staff')->group(function () {
+    Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');
+    Route::post('/sach', [BookController::class, 'store'])->name('books.store');
+});
 
 // ADMIN
 Route::prefix('admin')->name('admin.')->middleware(EnsureRole::class.':admin')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/bao-cao/xuat', [DashboardController::class, 'export'])->name('dashboard.export');
     Route::get('/nhat-ky', [ActivityLogController::class, 'index'])->name('activity.index');
     Route::get('/nhat-ky/xuat', [ActivityLogController::class, 'export'])->name('activity.export');
     Route::put('/permissions', RolePermissionController::class)->name('permissions.update');
     Route::get('/danh-muc/them', [CategoryController::class, 'create'])->name('categories.create');
     Route::post('/danh-muc', [CategoryController::class, 'store'])->name('categories.store');
+    Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');
+    Route::post('/sach', [BookController::class, 'store'])->name('books.store');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');

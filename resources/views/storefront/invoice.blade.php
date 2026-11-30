@@ -7,6 +7,10 @@
         <header>
             <h1 class="text-3xl font-extrabold tracking-tight">Hóa đơn thanh toán</h1>
             <p class="mt-2 break-all text-sm text-[#777482]">Mã hóa đơn <strong class="text-[#292935]">{{ $invoice->invoice_code }}</strong></p>
+            @if ($statusLabel)
+                <p class="mt-2 text-sm text-[#777482]">Trạng thái <strong class="text-[#292935]">{{ $statusLabel }}</strong></p>
+            @endif
+            <p class="mt-2 text-sm text-[#777482]">Phương thức thanh toán <strong class="text-[#292935]">{{ $isCashOnDelivery ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản online' }}</strong></p>
         </header>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -35,7 +39,7 @@
             </section>
 
             <section class="rounded-xl bg-white p-5 sm:p-6" aria-labelledby="invoice-payment">
-                <h2 id="invoice-payment" class="text-lg font-bold">Chuyển khoản ngân hàng</h2>
+                <h2 id="invoice-payment" class="text-lg font-bold">{{ $isCanceled || $isCashOnDelivery ? 'Tổng kết đơn hàng' : 'Chuyển khoản ngân hàng' }}</h2>
                 <dl class="mt-4 space-y-2 text-sm">
                     <div class="flex justify-between gap-3"><dt>Tạm tính</dt><dd>{{ $money($invoice->subtotal) }}</dd></div>
                     @if ($invoice->discount > 0)
@@ -48,7 +52,11 @@
                     </div>
                 </dl>
 
-                @if ($qrUrl)
+                @if ($isCanceled)
+                    <p class="mt-4 rounded-lg bg-[#fff3f6] p-3 text-sm text-[#aa2b5a]">Đơn hàng đã hủy.</p>
+                @elseif ($isCashOnDelivery)
+                    <p class="mt-4 text-sm text-[#777482]">{{ (int) $invoice->total === 0 ? 'Đơn hàng này không cần thanh toán.' : 'Bạn thanh toán trực tiếp khi nhận hàng.' }}</p>
+                @elseif ($qrUrl)
                     <img src="{{ $qrUrl }}" width="540" height="640" referrerpolicy="no-referrer" alt="Mã VietQR chuyển khoản {{ $money($invoice->total) }}" class="mx-auto mt-4 h-auto w-full max-w-xs rounded-lg border border-[#f0edf0]">
                     <p class="mt-3 text-sm text-[#777482]">Quét mã bằng ứng dụng ngân hàng hoặc nhập thông tin chuyển khoản bên dưới.</p>
                     <dl class="mt-3 space-y-2 rounded-lg bg-[#fff3f6] p-3 text-sm">
@@ -67,6 +75,9 @@
                 @endif
             </section>
         </div>
-        <a href="{{ route('cart') }}" class="button-outline">Quay lại giỏ hàng</a>
+        <div class="flex flex-wrap gap-3">
+            <a href="{{ route('cart') }}" class="button-outline">Quay lại giỏ hàng</a>
+            <a href="{{ route('orders.index') }}" class="button-outline">Xem lịch sử đơn hàng</a>
+        </div>
     </div>
 @endsection

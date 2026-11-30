@@ -57,6 +57,11 @@
                         <textarea id="checkout-address" name="address" rows="3" autocomplete="street-address" maxlength="255" required @if ($errors->has('address')) aria-invalid="true" aria-describedby="checkout-address-error" @endif class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập địa chỉ nhận hàng">{{ old('address', $customer->address) }}</textarea>
                         @if ($errors->has('address'))<p id="checkout-address-error" class="mt-1 text-sm text-red-700" role="alert">{{ $errors->first('address') }}</p>@endif
                     </div>
+                    <div class="sm:col-span-2">
+                        <label for="checkout-note" class="mb-1.5 block text-sm font-semibold">Ghi chú cho người đóng hàng <span class="font-normal text-[#777482]">(không bắt buộc)</span></label>
+                        <textarea id="checkout-note" name="note" rows="3" maxlength="500" @error('note') aria-invalid="true" aria-describedby="checkout-note-error" @enderror class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Ví dụ: Bọc chống sốc kỹ vì sách dùng làm quà.">{{ old('note') }}</textarea>
+                        @error('note')<p id="checkout-note-error" class="mt-1 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </div>
                 </form>
             </div>
         </div>
@@ -112,7 +117,22 @@
                 <strong class="text-[24px] leading-none text-[#e23560]">{{ number_format($total, 0, ',', '.') }}đ</strong>
             </div>
 
-            <button type="submit" form="checkout-confirm" class="button-pink mt-6 w-full">Xác nhận thanh toán</button>
+            <fieldset class="mt-5 min-w-0 border-t border-[#ece9ee] pt-4" aria-labelledby="checkout-payment-title">
+                <h2 id="checkout-payment-title" class="text-lg font-extrabold">Phương thức thanh toán</h2>
+                <div class="mt-3 grid gap-2">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-[#e7e3e9] p-3 text-sm has-checked:border-[#e43b79] has-checked:bg-[#fff3f6]">
+                        <input type="radio" name="payment_method" value="bank_transfer" form="checkout-confirm" @checked(old('payment_method', 'bank_transfer') === 'bank_transfer') required class="mt-1 accent-[#d92768]">
+                        <span><strong class="block">Chuyển khoản online</strong><span class="mt-1 block text-[#777482]">Quét mã QR trên hóa đơn sau khi đặt hàng.</span></span>
+                    </label>
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-[#e7e3e9] p-3 text-sm has-checked:border-[#e43b79] has-checked:bg-[#fff3f6]">
+                        <input type="radio" name="payment_method" value="cod" form="checkout-confirm" @checked(old('payment_method') === 'cod') required class="mt-1 accent-[#d92768]">
+                        <span><strong class="block">Thanh toán khi nhận hàng</strong><span class="mt-1 block text-[#777482]">Trả tiền trực tiếp khi đơn được giao.</span></span>
+                    </label>
+                </div>
+                @error('payment_method')<p class="mt-2 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+            </fieldset>
+
+            <button type="submit" form="checkout-confirm" class="button-pink mt-6 w-full">Đặt hàng</button>
             <a href="{{ route('cart') }}" class="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-[#d92768] hover:underline">
                 <x-icon name="chevron-left" class="h-4 w-4" /> Quay lại giỏ hàng
             </a>

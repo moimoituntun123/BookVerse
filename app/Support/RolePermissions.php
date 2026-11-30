@@ -23,6 +23,13 @@ class RolePermissions
         return $permission === 'view-dashboard' ? ['KHACH_HANG', 'NHAN_VIEN'] : ['NHAN_VIEN'];
     }
 
+    public static function allows(int $role, string $permission): bool
+    {
+        return DB::table('role_permissions')
+            ->where(['role' => $role, 'permission' => $permission, 'allowed' => true])
+            ->exists();
+    }
+
     public static function matrix(): array
     {
         $grants = DB::table('role_permissions')->where('allowed', true)->get()->groupBy('permission');

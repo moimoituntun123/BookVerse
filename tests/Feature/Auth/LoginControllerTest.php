@@ -47,6 +47,27 @@ it('shows the login error and preserves the email after a wrong password', funct
         ->assertDontSee('WrongPassword123');
 });
 
+it('opens the staff dashboard after a successful staff login', function () {
+    $staff = User::factory()->create([
+        'name' => 'Nguyễn Văn Bình',
+        'role' => 2,
+        'account_status' => true,
+        'password' => 'Password123',
+    ]);
+
+    $this->post(route('login.submit'), [
+        'email' => $staff->email,
+        'password' => 'Password123',
+    ])->assertRedirect(route('staff.dashboard'));
+
+    $this->assertAuthenticatedAs($staff);
+    $this->get(route('staff.dashboard'))
+        ->assertOk()
+        ->assertSee('Nguyễn Văn Bình')
+        ->assertSee('staff-assets/dashboard.js')
+        ->assertSee('staff-assets/dashboard.css');
+});
+
 it('displays the logged-in customer name on the home page', function () {
     $user = User::factory()->create([
         'name' => 'Nguyễn Thị An',
