@@ -49,6 +49,9 @@
       <a class="nav-item @if (request()->routeIs('staff.books.create')) active @endif" data-view="catalog" href="{{ route('staff.dashboard', ['view' => 'catalog']) }}"><svg><use href="#i-books"/></svg> Đầu sách &amp; biến thể</a>
       <a class="nav-item" data-view="warehouse" href="{{ route('staff.dashboard', ['view' => 'warehouse']) }}"><svg><use href="#i-warehouse"/></svg> Tồn kho &amp; nhập/xuất</a>
       <div class="nav-caption" style="margin-top:24px">VẬN HÀNH ĐƠN HÀNG</div>
+      @if (\App\Support\RolePermissions::allows((int) auth()->user()->role, 'orders'))
+        <a class="nav-item {{ request()->routeIs('staff.fulfillment.*') ? 'active' : '' }}" href="{{ route('staff.fulfillment.index') }}"><svg><use href="#i-truck"/></svg> Giao và nhận lại hàng</a>
+      @endif
       <a class="nav-item" data-view="orders" href="{{ route('staff.dashboard', ['view' => 'orders']) }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count" id="nav-orders">0</span>@endisset</a>
       <a class="nav-item" data-view="delivery" href="{{ route('staff.dashboard', ['view' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Phiếu giao hàng</a>
       <a class="nav-item" data-view="returns" href="{{ route('staff.dashboard', ['view' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>

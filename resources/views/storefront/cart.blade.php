@@ -7,7 +7,7 @@
     @if($items->isEmpty())
         <div class="rounded-xl bg-white px-6 py-20 text-center"><div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#fff0f5]"><x-icon name="cart" class="h-10 w-10 text-[#e43b79]" /></div><h2 class="mt-5 text-xl font-extrabold">Giỏ hàng đang trống</h2><p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#8c8895]">Chưa có cuốn sách nào trong giỏ. Dạo một vòng BookVerse để tìm cuốn bạn yêu thích nhé!</p><a href="{{ route('home') }}" class="button-pink mt-6">Tiếp tục mua sắm <x-icon name="arrow-right" class="h-4 w-4" /></a></div>
     @else
-        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]" data-cart-summary data-cart-authenticated="{{ auth()->check() ? 'true' : 'false' }}">
+        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]" data-cart-summary data-csrf-token="{{ csrf_token() }}">
             <div class="overflow-hidden rounded-xl bg-white">
                 <div class="hidden grid-cols-[28px_1fr_130px_120px] gap-5 border-b border-[#f0edf0] px-6 py-4 text-xs font-bold text-[#827e8b] sm:grid">
                     <label class="flex items-center"><input type="checkbox" data-cart-select-all aria-label="Chọn tất cả sản phẩm" class="h-4 w-4 accent-[#d92768]"></label>
@@ -34,11 +34,15 @@
             </div>
             <aside class="rounded-xl bg-white p-5 sm:p-6"><h2 class="text-lg font-extrabold">Thông tin đơn hàng</h2><div class="mt-5 space-y-4 text-sm"><div class="flex justify-between gap-3"><span class="text-[#84808c]">Tạm tính</span><strong data-cart-subtotal>0đ</strong></div><div class="flex justify-between gap-3"><span class="text-[#84808c]">Phí giao hàng</span><strong data-cart-shipping>0đ</strong></div></div><div class="my-5 border-t border-[#ece9ee]"></div><div class="flex items-start justify-between gap-3"><span class="text-sm font-bold">Tổng cộng</span><div class="text-right"><p class="text-[24px] font-extrabold leading-none text-[#e23560]" data-cart-total>0đ</p><p class="mt-2 text-[11px] text-[#99949f]">Chưa có thanh toán thực tế</p></div></div>
                 <div class="mt-6 rounded-lg bg-[#fff6f9] px-3.5 py-3 text-xs leading-5 text-[#9d536f]" data-cart-free-shipping>Chọn sản phẩm để tính tổng đơn hàng.</div>
-                <form action="{{ route('checkout.start') }}" method="POST" data-cart-checkout-form>
-                    @csrf
-                    <div data-cart-selected-inputs></div>
-                    <button type="submit" disabled data-cart-checkout class="mt-5 w-full cursor-not-allowed rounded-lg bg-[#e43b79] px-4 py-3.5 text-sm font-bold text-white opacity-60" title="Vui lòng chọn ít nhất một sản phẩm">Thanh toán</button>
-                </form>
+                @guest
+                    <a href="{{ route('login') }}" class="button-pink mt-5 w-full">Đăng nhập để thanh toán</a>
+                @else
+                    <form action="{{ route('checkout.start') }}" method="POST">
+                        @csrf
+                        <div data-cart-selected-inputs></div>
+                        <button type="submit" disabled data-cart-checkout class="mt-5 w-full cursor-not-allowed rounded-lg bg-[#e43b79] px-4 py-3.5 text-sm font-bold text-white opacity-60" title="Vui lòng chọn ít nhất một sản phẩm">Thanh toán</button>
+                    </form>
+                @endguest
                 <a href="{{ route('home') }}" class="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-[#d92768] hover:underline"><x-icon name="chevron-left" class="h-4 w-4" /> Tiếp tục mua sắm</a>
             </aside>
         </div>

@@ -12,7 +12,8 @@
 
     <h1 class="mb-6 text-[25px] font-extrabold tracking-tight sm:text-[29px]">Thanh toán đơn hàng</h1>
 
-    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <form id="checkout-confirm" action="{{ route('checkout.confirm') }}" method="POST" novalidate class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        @csrf
         <div class="space-y-5">
             <div class="rounded-xl bg-white p-5 sm:p-6">
                 <h2 class="text-lg font-extrabold">Sản phẩm đã chọn</h2>
@@ -40,8 +41,7 @@
                         <a href="{{ route('profile.edit') }}" class="font-semibold underline">Cập nhật thông tin tài khoản</a>
                     </p>
                 @endif
-                <form id="checkout-confirm" action="{{ route('checkout.confirm') }}" method="POST" novalidate class="mt-4 grid gap-4 sm:grid-cols-2">
-                    @csrf
+                <div class="mt-4 grid gap-4 sm:grid-cols-2" data-checkout-contact="{{ session('bookverse_invoice_code') }}">
                     <div>
                         <label for="checkout-name" class="mb-1.5 block text-sm font-semibold">Họ và tên</label>
                         <input id="checkout-name" name="name" type="text" autocomplete="name" maxlength="100" required value="{{ old('name', $customer->name) }}" @if ($errors->has('name')) aria-invalid="true" aria-describedby="checkout-name-error" @endif class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Nhập họ và tên">
@@ -62,7 +62,7 @@
                         <textarea id="checkout-note" name="note" rows="3" maxlength="500" @error('note') aria-invalid="true" aria-describedby="checkout-note-error" @enderror class="w-full rounded-lg border border-[#e7e3e9] px-3 py-3 text-sm outline-none focus:border-[#e43b79]" placeholder="Ví dụ: Bọc chống sốc kỹ vì sách dùng làm quà.">{{ old('note') }}</textarea>
                         @error('note')<p id="checkout-note-error" class="mt-1 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
                     </div>
-                </form>
+                </div>
             </div>
         </div>
 
@@ -72,8 +72,7 @@
                     Chọn mã giảm giá
                     <x-icon name="chevron-down" class="h-4 w-4" />
                 </summary>
-                <form action="{{ route('checkout.coupon') }}" method="POST" class="mt-4 space-y-4" data-checkout-coupon>
-                    @csrf
+                <div class="mt-4 space-y-4" data-checkout-coupon>
                     <div>
                         <label for="checkout-coupon" class="mb-1.5 block text-sm font-semibold">Nhập mã giảm giá</label>
                         <input id="checkout-coupon" type="text" name="coupon" value="{{ old('coupon') }}" maxlength="30" aria-label="Nhập mã giảm giá" placeholder="Nhập mã" class="w-full rounded-lg border border-[#e7e3e9] px-3 py-2.5 text-sm uppercase outline-none focus:border-[#e43b79]">
@@ -96,8 +95,8 @@
                     @if ($errors->hasAny(['coupon', 'selected_coupon']))
                         <p class="text-xs text-red-600" role="alert">{{ $errors->first('coupon') ?: $errors->first('selected_coupon') }}</p>
                     @endif
-                    <button type="submit" class="button-pink w-full">Áp dụng</button>
-                </form>
+                    <button type="submit" formaction="{{ route('checkout.coupon') }}" class="button-pink w-full">Áp dụng</button>
+                </div>
             </details>
 
             <div class="mt-5 space-y-4 border-t border-[#ece9ee] pt-5 text-sm">
@@ -137,6 +136,6 @@
                 <x-icon name="chevron-left" class="h-4 w-4" /> Quay lại giỏ hàng
             </a>
         </aside>
-    </div>
+    </form>
 </section>
 @endsection

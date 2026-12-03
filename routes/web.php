@@ -13,6 +13,7 @@ use App\Http\Controllers\BookVerseController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
+use App\Http\Controllers\Staff\FulfillmentController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,9 @@ Route::get('/', [BookVerseController::class, 'index'])
 
 Route::get('/sach/{slug}', [BookVerseController::class, 'show'])
     ->name('books.show');
+
+Route::get('/sach/{slug}/doc-thu', [BookVerseController::class, 'sample'])
+    ->name('books.sample');
 
 // GIỎ HÀNG
 Route::get('/gio-hang', [BookVerseController::class, 'cart'])
@@ -76,6 +80,9 @@ Route::get('/voucher', [VoucherController::class, 'index'])->name('vouchers.inde
 Route::middleware('auth')->group(function () {
     Route::get('/don-hang', [OrderController::class, 'index'])->name('orders.index');
     Route::patch('/don-hang/{code}/huy', [OrderController::class, 'cancel'])->whereUlid('code')->name('orders.cancel');
+    Route::patch('/don-hang/{code}/nhan-hang', [OrderController::class, 'receive'])->whereUlid('code')->name('orders.receive');
+    Route::post('/don-hang/{code}/danh-gia/{book}', [OrderController::class, 'review'])->whereUlid('code')->whereNumber('book')->name('orders.review');
+    Route::post('/don-hang/{code}/tra-hang', [OrderController::class, 'requestReturn'])->whereUlid('code')->name('orders.return');
 
     Route::post('/voucher/{code}/nhan', [VoucherController::class, 'claim'])->name('vouchers.claim');
 
@@ -91,6 +98,8 @@ Route::get('/nhan-vien', StaffDashboardController::class)
     ->middleware(EnsureRole::class.':staff')
     ->name('staff.dashboard');
 Route::prefix('nhan-vien')->name('staff.')->middleware(EnsureRole::class.':staff')->group(function () {
+    Route::get('/giao-nhan', [FulfillmentController::class, 'index'])->name('fulfillment.index');
+    Route::patch('/giao-nhan/{code}', [FulfillmentController::class, 'update'])->whereUlid('code')->name('fulfillment.update');
     Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');
     Route::post('/sach', [BookController::class, 'store'])->name('books.store');
 });

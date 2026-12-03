@@ -39,13 +39,12 @@
                     </div>
                 @endif
             </div>
-            <div class="mt-3 flex items-center justify-center gap-2 text-xs text-[#92909b]"><x-icon name="book" class="h-4 w-4" /> Ảnh bìa minh họa cho bài thực hành</div>
         </div>
         <div class="flex flex-col">
             <h1 class="max-w-2xl text-[27px] font-extrabold leading-[1.25] tracking-[-.025em] text-[#292935] sm:text-[34px]">{{ $book['title'] }}</h1>
             <p class="mt-3 text-sm text-[#777482]">Tác giả: <strong class="font-semibold text-[#494451]">{{ $book['author'] }}</strong></p>
+            <x-book-rating :book="$book" />
             <p class="mt-2 text-sm text-[#777482]">Thể loại: <a class="font-semibold text-[#d92768] hover:underline" href="{{ route('home', ['category' => $book['category']]) }}">{{ $categoryName }}</a></p>
-            <div class="mt-4 flex items-center gap-1.5 text-[#f9a729]"><x-icon name="star" class="h-4 w-4 fill-current" /><x-icon name="star" class="h-4 w-4 fill-current" /><x-icon name="star" class="h-4 w-4 fill-current" /><x-icon name="star" class="h-4 w-4 fill-current" /><x-icon name="star" class="h-4 w-4 fill-current" /><span class="ml-2 text-xs text-[#817d8b]">Đánh giá mô phỏng</span></div>
             <div class="mt-6 rounded-lg bg-[#fff3f6] px-5 py-5">
                 <p class="text-xs font-semibold text-[#ab7187]">Giá bán</p>
                 <div class="mt-1 flex flex-wrap items-center gap-3" aria-live="polite" aria-atomic="true">
@@ -63,7 +62,9 @@
                             data-original="{{ $money($variant->original_price) }}"
                             data-cover="{{ $variant->cover_type }}"
                             data-discount="{{ $discountFor($variant) }}"
-                            @selected($variant === $selectedVariant)>{{ $variant->label }} ({{ $variant->sku }})</option>
+                            @selected($variant === $selectedVariant)>
+                            {{ $variant->label }} @unless(str_starts_with($variant->sku, 'BV-DEMO-'))({{ $variant->sku }})@endunless
+                        </option>
                     @endforeach
                 </select>
                 @error('variant_id')
@@ -73,13 +74,32 @@
             <p class="mt-6 text-sm leading-7 text-[#686472]">{{ $book['description'] }}</p>
             <form id="add-book-to-cart" action="{{ route('cart.add', $book['slug']) }}" method="POST" class="mt-6 flex flex-wrap items-end gap-3">@csrf
                 <div><label for="quantity" class="mb-2 block text-[13px] font-semibold">Số lượng</label><div class="flex h-12 items-center overflow-hidden rounded-lg border border-[#e6e3e8]" data-quantity-picker><button class="flex h-full w-10 items-center justify-center hover:bg-[#fff0f5]" type="button" data-qty-minus aria-label="Giảm số lượng"><x-icon name="minus" class="h-4 w-4" /></button><input type="number" id="quantity" name="quantity" min="1" max="20" value="1" class="w-12 border-x border-[#eeeaf0] text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"><button class="flex h-full w-10 items-center justify-center hover:bg-[#fff0f5]" type="button" data-qty-plus aria-label="Tăng số lượng"><x-icon name="plus" class="h-4 w-4" /></button></div></div>
-                <button type="submit" class="button-pink h-12 min-w-[205px] flex-1 sm:flex-none"><x-icon name="cart" class="h-5 w-5" /> Thêm vào giỏ hàng</button>
+                <div class="flex max-w-full items-center gap-2">
+                    @if ($book['has_sample'])
+                        <a href="{{ route('books.sample', $book['slug']) }}" target="_blank" rel="noopener" class="button-outline h-12"><x-icon name="book" class="h-5 w-5" /> Đọc thử</a>
+                    @else
+                        <button type="button" disabled class="button-outline h-12 opacity-50" title="Sách chưa có bản đọc thử"><x-icon name="book" class="h-5 w-5" /> Đọc thử</button>
+                    @endif
+                    <button type="submit" class="button-pink h-12 sm:min-w-[205px]"><x-icon name="cart" class="h-5 w-5" /> Thêm vào giỏ hàng</button>
+                </div>
                 <a href="{{ route('cart') }}" class="button-outline h-12">Xem giỏ hàng</a>
             </form>
-            <div class="mt-7 grid gap-3 border-t border-[#f0edf0] pt-5 text-xs text-[#777482] sm:grid-cols-3"><span class="flex items-center gap-2"><x-icon name="truck" class="h-5 w-5 text-[#d92768]" /> Freeship từ 250k</span><span class="flex items-center gap-2"><x-icon name="shield" class="h-5 w-5 text-[#d92768]" /> Giao diện demo</span><span class="flex items-center gap-2"><x-icon name="book" class="h-5 w-5 text-[#d92768]" /> <span data-variant-cover>{{ $selectedVariant->cover_type }}</span></span></div>
+            <div class="mt-7 grid gap-3 border-t border-[#f0edf0] pt-5 text-xs text-[#777482] sm:grid-cols-2"><span class="flex items-center gap-2"><x-icon name="truck" class="h-5 w-5 text-[#d92768]" /> Freeship từ 250k</span><span class="flex items-center gap-2"><x-icon name="book" class="h-5 w-5 text-[#d92768]" /> <span data-variant-cover>{{ $selectedVariant->cover_type }}</span></span></div>
         </div>
     </section>
-    <section class="mt-5 rounded-xl bg-white p-5 sm:p-7"><h2 class="text-lg font-extrabold">Thông tin sách</h2><div class="mt-4 grid max-w-3xl gap-y-3 text-sm sm:grid-cols-[190px_1fr]"><span class="text-[#908c9a]">Tên sách</span><span class="font-medium">{{ $book['title'] }}</span><span class="text-[#908c9a]">Tác giả</span><span>{{ $book['author'] }}</span><span class="text-[#908c9a]">Danh mục</span><span>{{ $categoryName }}</span><span class="text-[#908c9a]">Loại bìa</span><span data-variant-cover>{{ $selectedVariant->cover_type }}</span></div><h3 class="mt-7 text-base font-bold">Giới thiệu nội dung</h3><p class="mt-3 max-w-4xl text-sm leading-8 text-[#686472]">{{ $book['description'] }} BookVerse giới thiệu cuốn sách này như một gợi ý đọc cho người yêu sách. Thông tin hiển thị là dữ liệu mẫu, có thể được thay thế khi xây dựng hệ thống thực tế.</p></section>
+    <section class="mt-5 rounded-xl bg-white p-5 sm:p-7">
+        <h2 class="text-lg font-extrabold">Thông tin sách</h2>
+        <div class="mt-4 grid max-w-3xl gap-y-3 text-sm sm:grid-cols-[190px_1fr]">
+            <span class="text-[#908c9a]">Tên sách</span><span class="font-medium">{{ $book['title'] }}</span>
+            <span class="text-[#908c9a]">Tác giả</span><span>{{ $book['author'] }}</span>
+            <span class="text-[#908c9a]">Danh mục</span><span>{{ $categoryName }}</span>
+            <span class="text-[#908c9a]">Loại bìa</span><span data-variant-cover>{{ $selectedVariant->cover_type }}</span>
+        </div>
+        @if(filled($book['description']))
+            <h3 class="mt-7 text-base font-bold">Giới thiệu nội dung</h3>
+            <p class="mt-3 max-w-4xl text-sm leading-8 text-[#686472]">{{ $book['description'] }}</p>
+        @endif
+    </section>
     @if($relatedBooks->isNotEmpty())
         <section class="mt-5 rounded-xl bg-white p-5 sm:p-7"><div class="mb-5 flex items-center justify-between"><h2 class="section-title">Sách cùng thể loại</h2><a href="{{ route('home', ['category' => $book['category']]) }}" class="text-xs font-bold text-[#d92768]">Xem thêm</a></div><div class="book-grid">@foreach($relatedBooks as $related)<x-book-card :book="$related" />@endforeach</div></section>
     @endif

@@ -18,7 +18,6 @@ const ordersSummary = Object.entries(orderMetrics.statusCounts).map(([status, co
     return { status, label, color, value: Number(count) };
 });
 const orderTotal = ordersSummary.reduce((sum, order) => sum + order.value, 0);
-const bestBooks=[{title:'Nhà giả kim',units:95},{title:'Thói quen nguyên tử',units:78},{title:'Cây cam ngọt của tôi',units:64},{title:'Đắc nhân tâm',units:51}];
 
 const baseStats=()=>[
  stat('Tài khoản người dùng',compact(users.length),'<span class="trend">●</span> Đang quản lý', 'users','pink'),
@@ -74,4 +73,4 @@ function overview(){return header('Bảng điều khiển','Theo dõi doanh thu 
 
 let period = "month";
 function setPeriod(value) { period = value; }
-export { overview, setPeriod, chartToggle, lineChart, ordersSummary, orderTotal, orderMetrics, bestBooks };
+export { overview, setPeriod, chartToggle, lineChart, ordersSummary, orderTotal, orderMetrics };

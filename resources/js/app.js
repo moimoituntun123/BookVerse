@@ -97,6 +97,25 @@ document.addEventListener('DOMContentLoaded', () => {
         plus?.addEventListener('click', () => update(1));
     });
 
+    const contact = document.querySelector('[data-checkout-contact]');
+    if (contact) {
+        const fields = [...contact.querySelectorAll('input[name], textarea[name]')];
+        const checkout = contact.dataset.checkoutContact;
+        const saved = history.state?.shippingContact;
+        if (saved?.checkout === checkout) {
+            fields.forEach((field) => {
+                if (typeof saved.values[field.name] === 'string') field.value = saved.values[field.name];
+            });
+        }
+        // A voucher POST restores the form on the server. Keep edits across a refresh of this history entry too.
+        const saveContact = () => {
+            const values = Object.fromEntries(fields.map((field) => [field.name, field.value]));
+            history.replaceState({ ...history.state, shippingContact: { checkout, values } }, '');
+        };
+        saveContact();
+        contact.addEventListener('input', saveContact);
+    }
+
     const couponForm = document.querySelector('[data-checkout-coupon]');
     if (couponForm) {
         const manualCode = couponForm.querySelector('[name="coupon"]');
@@ -150,12 +169,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const freeShippingElement = cart.querySelector('[data-cart-free-shipping]');
         const checkoutButton = cart.querySelector('[data-cart-checkout]');
         const selectedInputs = cart.querySelector('[data-cart-selected-inputs]');
-        const csrfToken = cart.querySelector('[data-cart-checkout-form] [name="_token"]').value;
+        const csrfToken = cart.dataset.csrfToken;
         const quantities = [...cart.querySelectorAll('[data-cart-quantity]')];
         const cartCounts = document.querySelectorAll('[data-cart-count]');
         const removeButtons = cart.querySelectorAll('[data-cart-remove] button');
         const savedQuantities = new Map(quantities.map((input) => [input, input.valueAsNumber]));
-        const isAuthenticated = cart.dataset.cartAuthenticated === 'true';
         const formatMoney = (amount) => `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
         let saveTimer;
         let saving = false;
@@ -208,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 freeShippingElement.textContent = 'Đã đạt mức miễn phí vận chuyển!';
                 freeShippingElement.className = 'mt-6 flex items-center gap-2 rounded-lg bg-green-50 px-3.5 py-3 text-xs font-medium text-green-700';
             } else {
-                freeShippingElement.textContent = `Thêm ${formatMoney(250000 - subtotal)} để đạt mức miễn phí vận chuyển (minh họa).`;
+                freeShippingElement.textContent = `Thêm ${formatMoney(250000 - subtotal)} để đạt mức miễn phí vận chuyển.`;
                 freeShippingElement.className = 'mt-6 rounded-lg bg-[#fff6f9] px-3.5 py-3 text-xs leading-5 text-[#9d536f]';
             }
 
@@ -220,18 +238,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (checkoutButton) {
                 const hasInvalidQuantity = quantities.some((input) => !input.validity.valid);
-                const canSubmit = selectedCount > 0 && isAuthenticated && !hasPendingSave && !hasInvalidQuantity;
+                const canSubmit = selectedCount > 0 && !hasPendingSave && !hasInvalidQuantity;
                 checkoutButton.disabled = !canSubmit;
                 checkoutButton.classList.toggle('cursor-not-allowed', !canSubmit);
                 checkoutButton.classList.toggle('opacity-60', !canSubmit);
-                checkoutButton.textContent = !isAuthenticated && selectedCount > 0
-                    ? 'Đăng nhập để thanh toán'
-                    : 'Thanh toán';
-                checkoutButton.title = !isAuthenticated
-                    ? 'Vui lòng đăng nhập để thanh toán'
-                    : selectedCount === 0
-                        ? 'Vui lòng chọn ít nhất một sản phẩm'
-                        : 'Tiếp tục thanh toán';
+                checkoutButton.title = selectedCount === 0
+                    ? 'Vui lòng chọn ít nhất một sản phẩm'
+                    : 'Tiếp tục thanh toán';
             }
         };
 

@@ -143,6 +143,17 @@ it('renders cart product selection controls', function () {
         ->assertSee('Chọn sản phẩm để tính tổng đơn hàng.', false);
 });
 
+it('links directly to login from a guest cart and shows checkout to signed-in customers', function () {
+    $this->post(route('cart.add', 'nha-gia-kim'), ['quantity' => 1])->assertRedirect(route('cart'));
+    $response = $this->get(route('cart'))->assertOk()->assertDontSee('data-cart-checkout', false);
+    $loginUrl = route('login');
+    expect($response->getContent())->toMatch('~<a href="'.preg_quote($loginUrl, '~').'"[^>]*>Đăng nhập để thanh toán</a>~u');
+    $this->get($loginUrl)->assertOk()->assertSee('id="login-email"', false);
+
+    $this->actingAs(User::factory()->create())->get(route('cart'))->assertOk()
+        ->assertSee('data-cart-checkout', false)->assertDontSeeText('Đăng nhập để thanh toán');
+});
+
 it('allows a logged in customer to start checkout with selected products', function () {
     $book = collect(config('bookverse.books'))->first();
     $variantId = DB::table('book_variants')->where('sku', 'BV-DEMO-'.strtoupper($book['slug']))->value('variant_id');
@@ -197,6 +208,31 @@ it('applies a selected coupon through the shared checkout form', function () {
         ->assertSeeInOrder(['Chọn mã giảm giá', 'Nhập mã giảm giá', 'Mã có thể áp dụng', 'Áp dụng', '-9.900đ'])
         ->assertDontSee('details open', false);
 });
+
+it('keeps the entered shipping address when applying a voucher', function (array $coupon, bool $valid) {
+    $customer = User::factory()->create(['address' => 'Địa chỉ trong tài khoản']);
+    $address = "42 Nguyễn Huệ\nPhường Sài Gòn";
+    $url = route('checkout');
+    $this->actingAs($customer)->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ])->get($url)->assertOk()->assertSee('formaction="'.route('checkout.coupon').'"', false);
+
+    $response = $this->from($url)->post(route('checkout.coupon'), $coupon + ['address' => $address]);
+    $response->assertRedirect($url);
+    if ($valid) {
+        $response->assertSessionHas('bookverse_coupon', 'BOOK10');
+    } else {
+        $response->assertSessionHasErrors('coupon');
+    }
+    $this->get($url)->assertOk()->assertSee('>'.$address.'</textarea>', false);
+    expect($customer->fresh()->address)->toBe('Địa chỉ trong tài khoản');
+    $this->assertDatabaseCount('orders', 0);
+})->with([
+    'selected voucher' => [['selected_coupon' => 'BOOK10'], true],
+    'invalid typed code' => [['coupon' => 'INVALID'], false],
+    'empty code' => [['coupon' => ''], false],
+]);
 
 it('renders the selected items and discounted total on checkout', function () {
     $book = collect(config('bookverse.books'))->first();

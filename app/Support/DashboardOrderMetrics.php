@@ -13,6 +13,7 @@ class DashboardOrderMetrics
         'packed' => 'Đã đóng gói',
         'shipping' => 'Đang giao',
         'completed' => 'Hoàn thành',
+        'return_requested' => 'Đã yêu cầu trả hàng',
         'canceled' => 'Đã hủy',
         'returned' => 'Đã hoàn',
     ];

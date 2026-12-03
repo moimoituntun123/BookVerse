@@ -5,7 +5,11 @@
     <div class="mx-auto grid max-w-[980px] overflow-hidden rounded-2xl border border-[#f0e7eb] bg-white shadow-sm md:grid-cols-[.93fr_1.07fr]">
         <div class="auth-promo relative hidden min-h-[585px] flex-col justify-between overflow-hidden bg-[#f8e8f8] p-10 md:flex">
             <div class="relative z-10"><span class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-[#b34f9d]">THAM GIA BOOKVERSE</span><h1 class="mt-6 max-w-[320px] text-[34px] font-extrabold leading-[1.2] tracking-tight text-[#60355b]">Bắt đầu hành trình đọc sách.</h1><p class="mt-4 max-w-[310px] text-sm leading-7 text-[#815d7d]">Thêm một cuốn vào kệ sách, thêm một điều thú vị cho mỗi ngày.</p></div>
-            <div class="pointer-events-none relative flex justify-center"><div class="absolute -bottom-20 h-72 w-72 rounded-full bg-white/40"></div><img src="/images/books/hoang-tu-be.svg" alt="" class="relative z-10 h-52 w-auto -rotate-12 drop-shadow-2xl"><img src="/images/books/thoi-quen-nguyen-tu.svg" alt="" class="relative z-10 -ml-8 mt-8 h-48 w-auto rotate-12 drop-shadow-2xl"></div>
+            <div class="pointer-events-none relative flex justify-center">
+                <div class="absolute -bottom-20 h-72 w-72 rounded-full bg-white/40"></div>
+                <img src="{{ asset('images/categories/sach-giao-khoa.png') }}" alt="" class="relative z-10 h-52 w-auto -rotate-12 drop-shadow-2xl">
+                <img src="{{ asset('images/categories/sach-tam-ly-ki-nang.jpg') }}" alt="" class="relative z-10 -ml-8 mt-8 h-48 w-32 rotate-12 object-cover drop-shadow-2xl">
+            </div>
         </div>
         <div class="px-6 py-9 sm:px-11 sm:py-12">
             <div class="mb-6"><h2 class="text-[27px] font-extrabold tracking-tight">Tạo tài khoản</h2><p class="mt-2 text-sm text-[#888491]">Chào mừng bạn đến với BookVerse!</p></div>

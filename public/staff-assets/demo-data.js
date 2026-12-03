@@ -27,7 +27,7 @@ export const orders = [
   {id:'DH-1039',customer:'Khách hàng 07',phone:'09xx xxx 107',address:'Hoàng Mai, Hà Nội',items:[{id:'BT005',qty:1}],payment:'VNPAY',total:25000,status:'completed',request:'return',created:'29/10/2026',reason:'Sản phẩm bị lỗi in'},
   {id:'DH-1038',customer:'Khách hàng 08',phone:'09xx xxx 108',address:'Đống Đa, Hà Nội',items:[{id:'BT001',qty:1}],payment:'COD',total:89000,status:'completed',request:null,created:'28/10/2026'}
 ];
-export const slips = [{id:'PG-0038',orderId:'DH-1041',carrier:'Giao hàng nhanh',tracking:'GHN-DEMO-0038',date:'30/10/2026'}];
+export const slips = [{id:'PG-0038',orderId:'DH-1041',carrier:'Giao hàng nhanh',tracking:'',date:'30/10/2026'}];
 export const movements = [{id:'NK-020',variantId:'BT001',type:'in',qty:25,note:'Nhập bổ sung theo kế hoạch',date:'31/10/2026'},{id:'XK-019',variantId:'BT004',type:'out',qty:2,note:'Xuất điều chỉnh nội bộ',date:'30/10/2026'}];
 export const activities = [
   {text:'Đơn <b>DH-1043</b> đã được xác nhận.',date:'09:10 · Hôm nay',icon:'check-circle'},

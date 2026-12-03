@@ -11,16 +11,22 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BookVerseController extends Controller
 {
     private function books(): Collection
     {
         $activeVariants = DB::table('book_variants')->where('status', 1);
+        $ratings = DB::table('book_reviews')->groupBy('book_id')
+            ->selectRaw('book_id, AVG(stars) as average_stars, COUNT(*) as review_count');
         $books = DB::table('books')->where('books.status', 1)
-            ->whereIn('book_id', (clone $activeVariants)->select('book_id'))
+            ->leftJoinSub($ratings, 'ratings', 'ratings.book_id', '=', 'books.book_id')
+            ->select('books.*', 'ratings.average_stars', 'ratings.review_count')
+            ->whereIn('books.book_id', (clone $activeVariants)->select('book_id'))
             ->orderBy('books.book_id')
             ->get();
         $ids = $books->pluck('book_id');
@@ -53,8 +59,11 @@ class BookVerseController extends Controller
                 return [
                     'slug' => $book->book_code,
                     'title' => $book->book_name,
+                    'average_stars' => (float) $book->average_stars,
+                    'review_count' => (int) $book->review_count,
                     'author' => $book->author,
                     'description' => $book->description,
+                    'has_sample' => $book->sample_pdf_path !== null,
                     'price' => (float) $defaultVariant->sale_price,
                     'original_price' => (float) $defaultVariant->original_price,
                     'variants' => $bookVariants,
@@ -115,6 +124,20 @@ class BookVerseController extends Controller
             'relatedBooks' => $books->where('slug', '!=', $slug)
                 ->filter(fn ($other) => $other['categoryCodes']->intersect($book['categoryCodes'])->isNotEmpty())->take(5),
         ]);
+    }
+
+    public function sample(string $slug): BinaryFileResponse
+    {
+        $path = DB::table('books')->where('book_code', $slug)->where('status', 1)
+            ->whereIn('book_id', DB::table('book_variants')->where('status', 1)->select('book_id'))
+            ->value('sample_pdf_path');
+        $disk = Storage::disk('local');
+        abort_unless($path && $disk->exists($path), 404);
+
+        return response()->file($disk->path($path), [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ])->setContentDisposition('inline', 'doc-thu.pdf');
     }
 
     public function cart(Request $request)
@@ -349,6 +372,10 @@ class BookVerseController extends Controller
                     'note' => $details['note'] ?? null,
                     'payment_method' => $details['payment_method'] ?? 'bank_transfer',
                 ]);
+                $bookIds = $summary['items']->pluck('variant.book_id')->unique();
+                DB::table('order_books')->insert($bookIds->map(fn ($id) => [
+                    'order_code' => $code, 'book_id' => $id,
+                ])->values()->all());
             });
         } catch (UniqueConstraintViolationException $exception) {
             if (! $this->confirmedInvoice($request)) {
@@ -433,15 +460,17 @@ class BookVerseController extends Controller
         ]);
 
         $code = strtoupper(trim($validated['coupon'] ?? $validated['selected_coupon']));
+        $checkoutInput = $request->only(['name', 'phone_number', 'address', 'note', 'payment_method']);
         VoucherCatalog::deactivateUnavailable();
         $subtotal = $this->checkoutSummary($request)['subtotal'];
         if (! VoucherCatalog::available()->where('voucher_code', $code)->where('minimum_order_amount', '<=', $subtotal)->exists()) {
-            return back()->withErrors(['coupon' => 'Mã giảm giá không hợp lệ hoặc đơn hàng chưa đủ điều kiện.'])->withInput($validated);
+            return back()->withErrors(['coupon' => 'Mã giảm giá không hợp lệ hoặc đơn hàng chưa đủ điều kiện.'])
+                ->withInput($checkoutInput + $validated);
         }
 
         $request->session()->put('bookverse_coupon', $code);
 
-        return back()->with('success', "Đã áp dụng mã {$code}.");
+        return back()->withInput($checkoutInput)->with('success', "Đã áp dụng mã {$code}.");
     }
 
     private function checkoutSummary(Request $request)

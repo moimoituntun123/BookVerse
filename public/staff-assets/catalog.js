@@ -2,7 +2,7 @@ import { books, variants } from './demo-data.js';
 import { addBookLink, available, bookThumb, el, esc, heading, icon, low, money, productName } from './ui.js';
 
 export function catalog({ search }){
- heading('Đầu sách & biến thể','Danh sách đầu sách và biến thể minh họa.',`<button class="btn" data-action="open-variant">${icon('layers')} Thêm biến thể</button>${addBookLink()}`);
+ heading('Đầu sách & biến thể','Tra cứu sách theo tên, tác giả, SKU hoặc ISBN.',`<button class="btn" data-action="open-variant">${icon('layers')} Thêm biến thể</button>${addBookLink()}`);
  const matching=books.filter(b=>(b.title+' '+b.author+' '+b.id+' '+variants.filter(v=>v.bookId===b.id).map(v=>v.sku+' '+v.isbn).join(' ')).toLowerCase().includes(search));
  el('page-body').innerHTML=`
  <section class="surface surface-pad"><div class="toolbar"><div class="toolbar-left"><label class="field" style="display:flex;gap:7px;align-items:center">${icon('search')} <input class="no-border" style="border:0;outline:0;width:240px;max-width:40vw" id="local-search" placeholder="Tìm tên sách, SKU, ISBN..." value="${esc(search)}"></label></div><span class="table-tag">${matching.length} đầu sách · ${variants.length} biến thể</span></div>

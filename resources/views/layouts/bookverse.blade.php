@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#e43b79">
-    <meta name="description" content="BookVerse - Giao diện demo nhà sách trực tuyến">
+    <meta name="description" content="BookVerse">
     <title>@yield('title', 'BookVerse - Nhà sách trực tuyến')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -92,12 +92,12 @@
 
     <footer class="mt-12 border-t border-[#ececf0] bg-white">
         <div class="container-site grid gap-8 py-11 sm:grid-cols-2 lg:grid-cols-4">
-            <div><div class="text-[25px] font-extrabold tracking-tight text-[#d92768]">BookVerse</div><p class="mt-3 max-w-xs text-[13px] leading-6 text-[#777482]">Góc sách nhỏ dành cho mọi người. Khám phá những tựa sách mới và tìm một cuốn thật hợp với bạn.</p><p class="mt-4 text-xs text-[#9a98a3]">Giao diện minh họa · Không bán hàng thật</p></div>
+            <div><div class="text-[25px] font-extrabold tracking-tight text-[#d92768]">BookVerse</div><p class="mt-3 max-w-xs text-[13px] leading-6 text-[#777482]">Góc sách nhỏ dành cho mọi người. Khám phá những tựa sách mới và tìm một cuốn thật hợp với bạn.</p><p class="mt-4 text-xs text-[#9a98a3]"></p></div>
             <div><h3 class="mb-4 text-sm font-bold">Về BookVerse</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><a href="{{ route('home') }}" class="block hover:text-[#e43b79]">Trang chủ</a><a href="{{ route('home') }}#danh-muc" class="block hover:text-[#e43b79]">Danh mục sách</a><a href="{{ route('home') }}#ban-chay" class="block hover:text-[#e43b79]">Sách bán chạy</a></div></div>
-            <div><h3 class="mb-4 text-sm font-bold">Hỗ trợ khách hàng</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><p>Giao diện mô phỏng nhà sách</p><p>Giỏ hàng được lưu theo tài khoản khi đăng nhập</p><p>Chưa tích hợp thanh toán</p></div></div>
+            <div><h3 class="mb-4 text-sm font-bold">Hỗ trợ khách hàng</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><p></p><p></p><p></p></div></div>
             <div><h3 class="mb-4 text-sm font-bold">Tài khoản</h3><div class="space-y-2.5 text-[13px] text-[#777482]"><a href="{{ route('login') }}" class="block hover:text-[#e43b79]">Đăng nhập</a><a href="{{ route('register') }}" class="block hover:text-[#e43b79]">Đăng ký</a><a href="{{ route('cart') }}" class="block hover:text-[#e43b79]">Giỏ hàng</a></div></div>
         </div>
-        <div class="border-t border-[#f1edf0] py-4"><div class="container-site text-center text-xs text-[#92919c] sm:text-left">© 2026 BookVerse. Bản giao diện thực hành Laravel Blade + Tailwind CSS.</div></div>
+        <div class="border-t border-[#f1edf0] py-4"><div class="container-site text-center text-xs text-[#92919c] sm:text-left">© 2026 BookVerse.</div></div>
     </footer>
 </body>
 </html>

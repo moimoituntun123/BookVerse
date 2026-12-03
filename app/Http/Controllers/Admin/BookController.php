@@ -48,15 +48,27 @@ class BookController extends Controller
             'cover_image' => $imageRules,
             'additional_images' => ['sometimes', 'array', 'list', 'max:10'],
             'additional_images.*' => $imageRules,
+            'sample_pdf' => ['nullable', 'file', 'mimes:pdf', 'extensions:pdf'],
+        ], [
+            'sample_pdf.mimes' => 'Vui lòng chọn tệp đọc thử định dạng PDF.',
+            'sample_pdf.extensions' => 'Tệp đọc thử phải có đuôi .pdf.',
+            'sample_pdf.uploaded' => 'Không tải được PDF đọc thử. Vui lòng kiểm tra dung lượng tệp và thử lại.',
         ]);
 
         $storedPaths = [];
+        $samplePath = null;
 
         try {
-            DB::transaction(function () use ($request, $data, $staff, &$storedPaths): void {
+            DB::transaction(function () use ($request, $data, $staff, &$storedPaths, &$samplePath): void {
+                if (isset($data['sample_pdf'])) {
+                    $samplePath = $data['sample_pdf']->store('book-samples', 'local');
+                    if ($samplePath === false) {
+                        throw ValidationException::withMessages(['sample_pdf' => 'Không thể lưu PDF đọc thử. Vui lòng thử lại.']);
+                    }
+                }
                 $bookId = DB::table('books')->insertGetId(Arr::only($data, [
                     'book_code', 'book_name', 'author', 'publisher', 'language', 'description',
-                ]), 'book_id');
+                ]) + ['sample_pdf_path' => $samplePath], 'book_id');
 
                 DB::table('book_variants')->insert(Arr::only($data, [
                     'cover_type', 'publication_year', 'original_price', 'sale_price',
@@ -90,6 +102,9 @@ class BookController extends Controller
                 }
             });
         } catch (Throwable $exception) {
+            if ($samplePath) {
+                Storage::disk('local')->delete($samplePath);
+            }
             if ($storedPaths !== []) {
                 Storage::disk('book_images')->delete($storedPaths);
             }

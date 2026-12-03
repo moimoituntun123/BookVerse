@@ -24,7 +24,6 @@
     <div class="border-t border-[#e0ded7]">
         <div class="container-shop flex flex-wrap justify-between gap-2 py-5 text-xs text-muted">
             <span>© {{ date('Y') }} BookVerse</span>
-            <span>Bản mẫu giao diện · Dữ liệu sách minh họa</span>
         </div>
     </div>
 </footer>

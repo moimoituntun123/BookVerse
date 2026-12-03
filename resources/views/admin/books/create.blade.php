@@ -88,6 +88,13 @@
                             <p id="book-additional-help" class="form-help">Hiển thị ở trang chi tiết. Tối đa 10 ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 2 MB.</p>
                         </div>
                     </div>
+                    <div class="form-group category-form-wide">
+                        <label for="book-sample-pdf" class="form-label">PDF đọc thử (không bắt buộc)</label>
+                        <div class="category-upload">
+                            <input id="book-sample-pdf" class="category-file" type="file" name="sample_pdf" accept=".pdf,application/pdf" aria-describedby="book-sample-help">
+                            <p id="book-sample-help" class="form-help">Bạn đọc có thể mở tệp này từ trang chi tiết sách.</p>
+                        </div>
+                    </div>
                 </div>
                 <div class="category-form-actions">
                     <a class="btn" href="{{ route($dashboardRoute) }}">Hủy</a>
