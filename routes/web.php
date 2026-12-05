@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\FulfillmentController;
+use App\Http\Controllers\Staff\PosController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
@@ -98,6 +99,10 @@ Route::get('/nhan-vien', StaffDashboardController::class)
     ->middleware(EnsureRole::class.':staff')
     ->name('staff.dashboard');
 Route::prefix('nhan-vien')->name('staff.')->middleware(EnsureRole::class.':staff')->group(function () {
+    Route::get('/ban-hang', [PosController::class, 'create'])->name('pos.create');
+    Route::get('/ban-hang/tim-sach', [PosController::class, 'search'])->name('pos.search');
+    Route::post('/ban-hang', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/ban-hang/hoa-don/{code}', [PosController::class, 'invoice'])->whereUlid('code')->name('pos.invoice');
     Route::get('/giao-nhan', [FulfillmentController::class, 'index'])->name('fulfillment.index');
     Route::patch('/giao-nhan/{code}', [FulfillmentController::class, 'update'])->whereUlid('code')->name('fulfillment.update');
     Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');

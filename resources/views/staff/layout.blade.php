@@ -53,6 +53,7 @@
         <a class="nav-item {{ request()->routeIs('staff.fulfillment.*') ? 'active' : '' }}" href="{{ route('staff.fulfillment.index') }}"><svg><use href="#i-truck"/></svg> Giao và nhận lại hàng</a>
       @endif
       <a class="nav-item" data-view="orders" href="{{ route('staff.dashboard', ['view' => 'orders']) }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count" id="nav-orders">0</span>@endisset</a>
+      <a class="nav-item" href="{{ route('staff.pos.create') }}"><svg><use href="#i-plus"/></svg> Tạo đơn hàng</a>
       <a class="nav-item" data-view="delivery" href="{{ route('staff.dashboard', ['view' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Phiếu giao hàng</a>
       <a class="nav-item" data-view="returns" href="{{ route('staff.dashboard', ['view' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
     </nav>
