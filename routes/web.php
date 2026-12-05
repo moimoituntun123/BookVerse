@@ -14,7 +14,11 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\FulfillmentController;
+<<<<<<< HEAD
 use App\Http\Controllers\Staff\InventoryController;
+=======
+use App\Http\Controllers\Staff\PosController;
+>>>>>>> f66e57c19d0bddd424e38261f6c14c4fb092bfe9
 use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
@@ -105,10 +109,17 @@ Route::get('/nhan-vien', StaffDashboardController::class)
     ->middleware(EnsureRole::class.':staff')
     ->name('staff.dashboard');
 Route::prefix('nhan-vien')->name('staff.')->middleware(EnsureRole::class.':staff')->group(function () {
+<<<<<<< HEAD
     Route::get('/danh-muc-sach', [StaffDashboardController::class, 'catalog'])->name('catalog.index');
     Route::get('/ton-kho', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('/ton-kho', [InventoryController::class, 'store'])->name('inventory.store');
     Route::post('/ton-kho/sku', [InventoryController::class, 'storeSku'])->name('inventory.skus.store');
+=======
+    Route::get('/ban-hang', [PosController::class, 'create'])->name('pos.create');
+    Route::get('/ban-hang/tim-sach', [PosController::class, 'search'])->name('pos.search');
+    Route::post('/ban-hang', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/ban-hang/hoa-don/{code}', [PosController::class, 'invoice'])->whereUlid('code')->name('pos.invoice');
+>>>>>>> f66e57c19d0bddd424e38261f6c14c4fb092bfe9
     Route::get('/giao-nhan', [FulfillmentController::class, 'index'])->name('fulfillment.index');
     Route::patch('/giao-nhan/{code}', [FulfillmentController::class, 'update'])->whereUlid('code')->name('fulfillment.update');
     Route::get('/don-hang', [FulfillmentController::class, 'index'])->name('orders.index');

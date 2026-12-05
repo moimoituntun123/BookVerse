@@ -64,6 +64,13 @@
         <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'delivery' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Đơn giao hàng</a>
         <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'returns' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
       @endif
+<<<<<<< HEAD
+=======
+      <a class="nav-item" data-view="orders" href="{{ route('staff.dashboard', ['view' => 'orders']) }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count" id="nav-orders">0</span>@endisset</a>
+      <a class="nav-item" href="{{ route('staff.pos.create') }}"><svg><use href="#i-plus"/></svg> Tạo đơn hàng</a>
+      <a class="nav-item" data-view="delivery" href="{{ route('staff.dashboard', ['view' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Phiếu giao hàng</a>
+      <a class="nav-item" data-view="returns" href="{{ route('staff.dashboard', ['view' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
+>>>>>>> f66e57c19d0bddd424e38261f6c14c4fb092bfe9
     </nav>
     <div class="sidebar-bottom"><div class="sidebar-footer">BookVerse • Giao diện nhân viên</div></div>
   </aside>
