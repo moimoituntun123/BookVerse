@@ -25,15 +25,30 @@
         </form>
         <div class="table-scroll">
             <table class="data-table">
-                <thead><tr><th scope="col">Mã đơn</th><th scope="col">Khách hàng</th><th scope="col">Địa chỉ giao</th><th scope="col">Sách trong đơn</th><th scope="col">Phương thức thanh toán</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th scope="col">Mã đơn</th>
+                        <th scope="col">Khách hàng</th>
+                        <th scope="col">{{ $scope === 'counter' ? 'Hình thức bán' : 'Địa chỉ giao' }}</th>
+                        <th scope="col">Sách trong đơn</th>
+                        <th scope="col">Phương thức thanh toán</th>
+                        <th scope="col">Tổng tiền</th>
+                        <th scope="col">Trạng thái</th>
+                        @if ($scope !== 'counter')
+                            <th scope="col">Nhân viên xác nhận</th>
+                        @endif
+                        <th scope="col">Thao tác</th>
+                    </tr>
+                </thead>
                 <tbody>
                     @forelse ($orders as $order)
+                        @php $detailsUrl = route($order->pos_token === null ? 'staff.orders.show' : 'staff.pos.invoice', $order->order_code); @endphp
                         <tr>
                             <td>
-                                <a class="subtle-link text-mono" href="{{ route('staff.orders.show', $order->order_code) }}">{{ $order->order_code }}</a>
+                                <a class="subtle-link text-mono" href="{{ $detailsUrl }}">{{ $order->order_code }}</a>
                                 <div class="secondary-text">{{ \Illuminate\Support\Carbon::parse($order->ordered_at)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</div>
                             </td>
-                            <td>{{ $order->recipient_name ?? $order->name }}</td><td>{{ $order->shipping_address }}</td>
+                            <td>{{ $order->recipient_name ?? $order->name ?? 'Khách mua tại quầy' }}</td><td>{{ $order->shipping_address }}</td>
                             <td>
                                 @forelse ($itemsByOrder->get($order->order_code, []) as $item)
                                     <div>{{ $item->book_name }} × {{ $item->quantity }}</div>
@@ -44,12 +59,15 @@
                             <td>{{ $paymentLabels[$order->payment_method] ?? '—' }}</td>
                             <td>{{ number_format($order->total, 0, ',', '.') }}đ</td>
                             <td>{{ $labels[$order->status] ?? $order->status }}</td>
+                            @if ($scope !== 'counter')
+                                <td>{{ $order->confirmed_by_staff_name ?? '—' }}</td>
+                            @endif
                             <td>
-                                <a class="btn sm" href="{{ route('staff.orders.show', $order->order_code) }}">Xem chi tiết đơn hàng</a>
+                                <a class="btn sm" href="{{ $detailsUrl }}">{{ $order->pos_token === null ? 'Xem chi tiết đơn hàng' : 'Xem hóa đơn' }}</a>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8">Không tìm thấy đơn hàng phù hợp.</td></tr>
+                        <tr><td colspan="{{ $scope === 'counter' ? 8 : 9 }}">Không tìm thấy đơn hàng phù hợp.</td></tr>
                     @endforelse
                 </tbody>
             </table>

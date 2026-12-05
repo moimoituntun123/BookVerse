@@ -11,10 +11,6 @@
         <a class="btn" href="{{ route('staff.dashboard') }}">Quay lại tổng quan</a>
     </div>
 
-    @if ($errors->any())
-        <div class="pos-alert" role="alert">{{ $errors->first() }}</div>
-    @endif
-
     <div class="pos-grid">
         <section class="surface surface-pad">
             <div class="section-header"><div><h2 class="section-title">Thêm sách</h2><p class="section-desc">Ưu tiên mã SKU, ISBN hoặc mã sách nội bộ.</p></div></div>
@@ -28,7 +24,6 @@
                 <div id="reader" class="reader"></div>
                 <p class="form-hint" id="camera-status">Cho phép trình duyệt truy cập camera để quét mã.</p>
             </div>
-            <div id="pos-message" class="pos-message" role="status" aria-live="polite"></div>
             <div class="table-scroll">
                 <table class="data-table pos-table"><thead><tr><th>Sách</th><th>Đơn giá</th><th>Số lượng</th><th class="text-right">Thành tiền</th><th></th></tr></thead><tbody id="cart-lines"><tr id="empty-cart"><td colspan="5"><div class="empty"><b>Chưa có sách trong đơn</b><p>Quét hoặc nhập mã sách để bắt đầu.</p></div></td></tr></tbody></table>
             </div>
@@ -55,7 +50,7 @@
 </div>
 @endsection
 
-@push('scripts')
+@section('staff-scripts')
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module" src="{{ asset('staff-assets/pos.js') }}"></script>
-@endpush
+@endsection

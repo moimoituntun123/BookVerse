@@ -26,6 +26,7 @@
             <div class="detail-cell"><dt>Số điện thoại</dt><dd>{{ $order->phone_number ?? '—' }}</dd></div>
             <div class="detail-cell"><dt>Địa chỉ giao</dt><dd>{{ $order->shipping_address }}</dd></div>
             <div class="detail-cell"><dt>Phương thức thanh toán</dt><dd>{{ $paymentLabels[$order->payment_method] ?? '—' }}</dd></div>
+            <div class="detail-cell"><dt>Nhân viên xác nhận</dt><dd>{{ $order->confirmed_by_staff_name ?? '—' }}</dd></div>
             @if (filled($order->note))
                 <div class="detail-cell"><dt>Ghi chú đặt hàng</dt><dd>{{ $order->note }}</dd></div>
             @endif

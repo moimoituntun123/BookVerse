@@ -11,7 +11,8 @@ uses(RefreshDatabase::class);
 
 it('shows database orders and their checkout payment methods in both staff order lists', function () {
     $this->seed(BookCatalogSeeder::class);
-    $staff = User::factory()->create(['role' => 2, 'account_status' => true]);
+    $staff = User::factory()->create(['role' => 2, 'account_status' => true, 'name' => 'Mai Đối Chiếu']);
+    $handoverStaff = User::factory()->create(['role' => 2, 'account_status' => true, 'name' => 'Lan Bàn Giao']);
     $customer = User::factory()->create();
     DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->update(['stock_on_hand' => 2]);
     $codes = [];
@@ -35,6 +36,7 @@ it('shows database orders and their checkout payment methods in both staff order
     $this->actingAs($staff)->get(route('staff.dashboard', ['view' => 'orders']))->assertRedirect(route('staff.orders.index'));
     $this->get(route('staff.orders.index'))->assertOk()
         ->assertSee('Xử lý đơn hàng')->assertSee($completed)
+        ->assertSee('Nhân viên xác nhận')
         ->assertSee('Xem chi tiết đơn hàng')
         ->assertSee(route('staff.orders.show', $codes['cod']), false)
         ->assertSee($codes['bank_transfer'])->assertSee('Chuyển khoản bằng mã QR')
@@ -61,12 +63,17 @@ it('shows database orders and their checkout payment methods in both staff order
     $this->patch(route('staff.fulfillment.update', $codes['cod']), [
         'status' => 'pending', 'return_to' => 'detail', 'codes' => [$variantId => 'BV-DEMO-NHA-GIA-KIM'],
     ])->assertRedirect($detail)->assertSessionHas('notice', 'Sản phẩm trùng khớp với đơn hàng. Có thể bàn giao cho đơn vị vận chuyển.');
-    $this->assertDatabaseHas('orders', ['order_code' => $codes['cod'], 'status' => 'packed', 'payment_method' => 'cod']);
-    $this->get($detail)->assertOk()->assertSee('Bàn giao đơn vị vận chuyển')
+    $this->assertDatabaseHas('orders', [
+        'order_code' => $codes['cod'], 'status' => 'packed', 'payment_method' => 'cod', 'confirmed_by_staff_id' => $staff->getKey(),
+    ]);
+    $this->actingAs($handoverStaff)->get($detail)->assertOk()->assertSee('Bàn giao đơn vị vận chuyển')->assertSee($staff->name)
         ->assertDontSee('BV-DEMO-NHA-GIA-KIM')->assertDontSee('data-order-verification', false);
     $this->patch(route('staff.fulfillment.update', $codes['cod']), ['status' => 'packed', 'return_to' => 'detail'])
         ->assertRedirect($detail)->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('orders', ['order_code' => $codes['cod'], 'status' => 'shipping']);
+    $this->assertDatabaseHas('orders', [
+        'order_code' => $codes['cod'], 'status' => 'shipping', 'staff_id' => $handoverStaff->getKey(), 'confirmed_by_staff_id' => $staff->getKey(),
+    ]);
+    $this->get(route('staff.orders.index', ['q' => $codes['cod']]))->assertOk()->assertSee($staff->name);
 });
 
 it('requires a correct sku or an unambiguous isbn for each variant before marking an order packed', function (string $initialStatus) {
@@ -121,7 +128,7 @@ it('requires a correct sku or an unambiguous isbn for each variant before markin
     $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())->get($detail)
         ->assertOk()->assertSee('aria-invalid="true"', false)->assertSee('ISBN này dùng cho nhiều phiên bản.')
         ->assertDontSee('Bàn giao đơn vị vận chuyển');
-    $this->assertDatabaseHas('orders', ['order_code' => $code, 'status' => $initialStatus, 'staff_id' => null, 'products_verified_at' => null]);
+    $this->assertDatabaseHas('orders', ['order_code' => $code, 'status' => $initialStatus, 'staff_id' => null, 'products_verified_at' => null, 'confirmed_by_staff_id' => null]);
 
     DB::table('book_variants')->where('variant_id', $second)->update(['isbn' => null]);
     $this->patch($update, $payload + ['codes' => [$first => '978-0-306-40615-7', $second => strtolower($secondSku)]])

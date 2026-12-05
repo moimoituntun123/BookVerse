@@ -49,7 +49,6 @@ class BookCatalogSeeder extends Seeder
                     'publication_year' => 2024,
                     'original_price' => $book['original_price'],
                     'sale_price' => $book['price'],
-                    'stock_quantity' => 20,
                     'status' => 1,
                 ]);
 

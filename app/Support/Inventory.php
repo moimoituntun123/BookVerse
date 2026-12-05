@@ -166,6 +166,12 @@ class Inventory
         DB::table('order_inventory_items')->insert($reservations);
     }
 
+    public static function sellAtCounter(string $orderCode, Collection $items, int $staffId): void
+    {
+        self::reserve($orderCode, $items);
+        self::applyOrderStatus($orderCode, 'sold_at_counter', $staffId);
+    }
+
     /**
      * Apply stock changes after the order status was changed within the same transaction.
      */
@@ -184,7 +190,7 @@ class Inventory
             $reserved = (int) $variant->stock_reserved;
             [$stock, $reserved, $movement] = match ($status) {
                 'canceled' => [$stock, $reserved - $quantity, null],
-                'shipping' => [$stock - $quantity, $reserved - $quantity, 'out'],
+                'shipping', 'sold_at_counter' => [$stock - $quantity, $reserved - $quantity, 'out'],
                 'returned' => [$stock + $quantity, $reserved, 'in'],
             };
             if ($reserved < 0 || $stock < $reserved || $stock > self::MAX_STOCK) {
@@ -197,7 +203,11 @@ class Inventory
             ]);
 
             if ($movement !== null) {
-                $note = $status === 'shipping' ? 'Xuất kho khi bàn giao đơn' : 'Nhập kho khi nhận hàng trả';
+                $note = match ($status) {
+                    'shipping' => 'Xuất kho khi bàn giao đơn',
+                    'sold_at_counter' => 'Xuất kho khi bán tại quầy',
+                    'returned' => 'Nhập kho khi nhận hàng trả',
+                };
                 self::recordMovement($variant, $movement, $quantity, $note, $staffId, $orderCode);
             }
         }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\DashboardOrderMetrics;
 use App\Support\Inventory;
 use App\Support\RolePermissions;
+use App\Support\StaffOrderHistory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,9 +38,7 @@ class DashboardController extends Controller
             ->pluck('count', 'status');
 
         $canHandleOrders = RolePermissions::allows((int) $request->user()->role, 'orders');
-        $orders = DB::table('orders')
-            ->join('users', 'users.user_id', '=', 'orders.customer_id')
-            ->select('orders.order_code', 'orders.ordered_at', 'orders.total', 'orders.status', 'users.name')
+        $orders = StaffOrderHistory::query($request->user()->getKey())
             ->orderByDesc('orders.ordered_at')
             ->orderByDesc('orders.order_code');
 
@@ -57,7 +56,7 @@ class DashboardController extends Controller
                 'pendingCount' => (int) $statusCounts->get('pending', 0),
                 'shippingCount' => (int) $statusCounts->get('shipping', 0),
                 'statusLabels' => DashboardOrderMetrics::STATUS_LABELS,
-                'workOrders' => $canHandleOrders ? (clone $orders)->whereIn('orders.status', ['pending', 'confirmed', 'packed'])->limit(5)->get() : collect(),
+                'workOrders' => $canHandleOrders ? (clone $orders)->whereNull('orders.pos_token')->whereIn('orders.status', ['pending', 'confirmed', 'packed'])->limit(5)->get() : collect(),
                 'recentOrders' => $canHandleOrders ? $orders->limit(5)->get() : collect(),
             ],
         ]);

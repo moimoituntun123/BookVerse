@@ -7,9 +7,9 @@ use App\Support\BookIsbn;
 use App\Support\DashboardOrderMetrics;
 use App\Support\Inventory;
 use App\Support\RolePermissions;
+use App\Support\StaffOrderHistory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -29,10 +29,12 @@ class FulfillmentController extends Controller
     private const PAYMENT_LABELS = [
         'bank_transfer' => 'Chuyển khoản bằng mã QR',
         'cod' => 'Thanh toán khi nhận hàng (COD)',
+        'cash' => 'Tiền mặt tại quầy',
     ];
 
     private const ORDER_SCOPES = [
         'all' => ['Xử lý đơn hàng', null],
+        'counter' => ['Lịch sử bán hàng', ['completed']],
         'delivery' => ['Đơn giao hàng', ['packed', 'shipping', 'completed']],
         'returns' => ['Hủy / hoàn hàng', ['canceled', 'return_requested', 'returned']],
     ];
@@ -53,7 +55,12 @@ class FulfillmentController extends Controller
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
 
-        $query = $this->ordersQuery();
+        $query = StaffOrderHistory::query($request->user()->getKey());
+        if ($fulfillment || in_array($scope, ['delivery', 'returns'], true)) {
+            $query->whereNull('orders.pos_token');
+        } elseif ($scope === 'counter') {
+            $query->whereNotNull('orders.pos_token');
+        }
         if ($statuses !== null) {
             $query->whereIn('orders.status', $statuses);
         }
@@ -74,11 +81,20 @@ class FulfillmentController extends Controller
                     });
             });
         }
-        $orders = $query->orderBy('orders.ordered_at', $fulfillment ? 'asc' : 'desc')
+        $orders = $query->selectRaw('CASE WHEN orders.pos_token IS NOT NULL THEN checkout_invoices.items END AS sale_items')
+            ->orderBy('orders.ordered_at', $fulfillment ? 'asc' : 'desc')
             ->orderBy('orders.order_code', $fulfillment ? 'asc' : 'desc')->simplePaginate(20)->withQueryString();
         $itemsByOrder = $this->inventoryItems()
             ->whereIn('order_code', $orders->pluck('order_code'))
             ->orderBy('book_name')->get(['order_code', 'book_name', 'quantity'])->groupBy('order_code');
+        foreach ($orders as $order) {
+            if ($order->sale_items !== null) {
+                $items = collect(json_decode($order->sale_items, true))->map(fn (array $item) => (object) [
+                    'book_name' => $item['title'], 'quantity' => $item['quantity'],
+                ]);
+                $itemsByOrder->put($order->order_code, $items);
+            }
+        }
 
         return view('staff.fulfillment', [
             'orders' => $orders,
@@ -94,11 +110,14 @@ class FulfillmentController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $code): View
+    public function show(Request $request, string $code): View|RedirectResponse
     {
         abort_unless(RolePermissions::allows((int) $request->user()->role, 'orders'), 403);
-        $order = $this->ordersQuery()->where('orders.order_code', $code)
+        $order = StaffOrderHistory::query($request->user()->getKey())->where('orders.order_code', $code)
             ->addSelect('checkout_invoices.phone_number', 'checkout_invoices.items')->firstOrFail();
+        if ($order->pos_token !== null) {
+            return redirect()->route('staff.pos.invoice', $order->order_code);
+        }
         $items = (array) json_decode($order->items ?? '[]', true);
         $requiresProductCheck = in_array($order->status, ['pending', 'confirmed'], true)
             || ($order->status === 'packed' && $order->products_verified_at === null);
@@ -135,7 +154,7 @@ class FulfillmentController extends Controller
         $nextStatus = $status === 'packed' && isset($data['verify_products']) ? 'packed' : self::TRANSITIONS[$status][0];
         $staffId = $request->user()->getKey();
         $updated = DB::transaction(function () use ($request, $code, $status, $nextStatus, $staffId): int {
-            $order = DB::table('orders')->where('order_code', $code)->where('status', $status);
+            $order = DB::table('orders')->where('order_code', $code)->where('status', $status)->whereNull('pos_token');
             $changes = ['status' => $nextStatus, 'staff_id' => $staffId];
             if (in_array($nextStatus, ['packed', 'shipping'], true)) {
                 $current = (clone $order)->lockForUpdate()->first(['products_verified_at']);
@@ -153,6 +172,7 @@ class FulfillmentController extends Controller
             if ($nextStatus === 'packed') {
                 $this->verifyBookCodes($request, $code);
                 $changes['products_verified_at'] = now();
+                $changes['confirmed_by_staff_id'] = $staffId;
             }
 
             $updated = $order->update($changes);
@@ -183,7 +203,8 @@ class FulfillmentController extends Controller
             ->lockForUpdate()->get(['book_variants.variant_id', 'sku', 'isbn']);
         $needsReservation = $items->isEmpty();
         if ($needsReservation) {
-            $invoice = $this->ordersQuery()->where('orders.order_code', $code)->select('checkout_invoices.items')->value('checkout_invoices.items');
+            $invoice = StaffOrderHistory::query($request->user()->getKey())->where('orders.order_code', $code)
+                ->select('checkout_invoices.items')->value('checkout_invoices.items');
             $items = $this->legacyVerificationItems($code, (array) json_decode($invoice ?? '[]', true), lock: true);
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages(['inventory' => 'Đơn hàng thiếu dữ liệu phiên bản sách để đối chiếu.']);
@@ -271,16 +292,5 @@ class FulfillmentController extends Controller
         return DB::table('order_inventory_items')
             ->join('book_variants', 'book_variants.variant_id', '=', 'order_inventory_items.variant_id')
             ->join('books', 'books.book_id', '=', 'book_variants.book_id');
-    }
-
-    private function ordersQuery(): Builder
-    {
-        return DB::table('orders')
-            ->join('users', 'users.user_id', '=', 'orders.customer_id')
-            ->leftJoin('checkout_invoices', function (JoinClause $join): void {
-                $join->on('checkout_invoices.invoice_code', '=', 'orders.order_code')
-                    ->on('checkout_invoices.customer_id', '=', 'orders.customer_id');
-            })
-            ->select('orders.*', 'users.name', 'checkout_invoices.recipient_name');
     }
 }

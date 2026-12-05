@@ -1,3 +1,5 @@
+import { showNotification } from '../shared-assets/notifications.js';
+
 const page = document.querySelector('.pos-page');
 const searchUrl = page.dataset.searchUrl;
 const lines = new Map();
@@ -7,7 +9,9 @@ let scanner = null;
 let cameras = [];
 let lastScan = { code: '', at: 0 };
 
-function message(text, error = true) { const target = el('pos-message'); target.textContent = text; target.style.color = error ? 'var(--pink)' : 'var(--green)'; }
+function message(text, error = true) {
+    showNotification(text, error ? 'error' : 'success');
+}
 function totals() {
     const quantity = [...lines.values()].reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = [...lines.values()].reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -27,7 +31,10 @@ function render() {
     if (!lines.size) { body.innerHTML = '<tr><td colspan="5"><div class="empty"><b>Chưa có sách trong đơn</b><p>Quét hoặc nhập mã sách để bắt đầu.</p></div></td></tr>'; }
     lines.forEach(item => {
         const row = document.createElement('tr');
-        row.innerHTML = `<td><div class="book-line"><img class="book-thumb" src="${item.image}" alt=""><div><div class="main-text">${item.name}</div><div class="secondary-text">${item.code} · Còn ${item.stock}</div></div></div></td><td>${money(item.price)}</td><td><div class="quantity-control"><button type="button" data-minus="${item.variant_id}">−</button><input type="number" min="1" max="${item.stock}" value="${item.quantity}" data-quantity="${item.variant_id}"><button type="button" data-plus="${item.variant_id}">+</button></div></td><td class="text-right">${money(item.price * item.quantity)}</td><td><button class="btn sm danger" type="button" data-remove="${item.variant_id}">Xóa</button></td>`;
+        row.innerHTML = `<td><div class="book-line"><img class="book-thumb" alt=""><div><div class="main-text"></div><div class="secondary-text"></div></div></div></td><td>${money(item.price)}</td><td><div class="quantity-control"><button type="button" data-minus="${item.variant_id}">−</button><input type="number" min="1" max="${item.stock}" value="${item.quantity}" data-quantity="${item.variant_id}"><button type="button" data-plus="${item.variant_id}">+</button></div></td><td class="text-right">${money(item.price * item.quantity)}</td><td><button class="btn sm danger" type="button" data-remove="${item.variant_id}">Xóa</button></td>`;
+        row.querySelector('.book-thumb').src = item.image;
+        row.querySelector('.main-text').textContent = item.name;
+        row.querySelector('.secondary-text').textContent = `${item.code} · Còn ${item.stock}`;
         body.append(row);
     });
     el('line-inputs').innerHTML = [...lines.values()].map((item, index) => `<input type="hidden" name="lines[${index}][variant_id]" value="${item.variant_id}"><input type="hidden" name="lines[${index}][quantity]" value="${item.quantity}">`).join('');
@@ -50,7 +57,7 @@ async function startCamera(cameraId = null) {
     if (!window.Html5Qrcode) return message('Không tải được mô-đun camera. Vui lòng nhập mã thủ công.');
     try {
         cameras = await Html5Qrcode.getCameras(); if (!cameras.length) throw new Error('Thiết bị không có camera.');
-        el('camera-select').innerHTML = cameras.map((camera, i) => `<option value="${camera.id}">${camera.label || `Camera ${i + 1}`}</option>`).join('');
+        el('camera-select').replaceChildren(...cameras.map((camera, i) => new Option(camera.label || `Camera ${i + 1}`, camera.id)));
         el('camera-panel').hidden = false;
         scanner = new Html5Qrcode('reader'); await scanner.start(cameraId || cameras[0].id, { fps: 10, qrbox: { width: 250, height: 150 } }, code => {
             const now = Date.now(); if (lastScan.code === code && now - lastScan.at < 1500) return; lastScan = { code, at: now }; addCode(code);

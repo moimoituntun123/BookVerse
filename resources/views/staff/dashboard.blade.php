@@ -54,7 +54,7 @@
                         <div class="activity">
                             <span class="activity-dot"><svg aria-hidden="true"><use href="#i-orders"/></svg></span>
                             <div>
-                                <a class="subtle-link text-mono" href="{{ route('staff.orders.show', $order->order_code) }}">{{ $order->order_code }}</a>
+                                <a class="subtle-link text-mono" href="{{ route($order->pos_token === null ? 'staff.orders.show' : 'staff.pos.invoice', $order->order_code) }}">{{ $order->order_code }}</a>
                                 <p>{{ $overviewData['statusLabels'][$order->status] ?? $order->status }}</p>
                                 <time>{{ \Illuminate\Support\Carbon::parse($order->ordered_at)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</time>
                             </div>
