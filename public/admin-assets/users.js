@@ -9,6 +9,7 @@ const roleLabels = {
     QUAN_TRI_VIEN: 'Quản trị viên',
 };
 const permissionRoles = Object.keys(roleLabels);
+const listedRoles = permissionRoles.filter(role => role !== 'QUAN_TRI_VIEN');
 const roleValues = { KHACH_HANG: 1, NHAN_VIEN: 2, QUAN_TRI_VIEN: 3 };
 
 function userFiltered() {
@@ -16,7 +17,8 @@ function userFiltered() {
 
     return users.filter(user => {
         const searchable = `${user.id} ${user.name} ${user.email} ${user.phone ?? ''}`.toLowerCase();
-        return (!userRole || user.role === userRole)
+        return listedRoles.includes(user.role)
+            && (!userRole || user.role === userRole)
             && (!userStatus || user.status === userStatus)
             && searchable.includes(search);
     });
@@ -26,7 +28,7 @@ function usersPage() {
     const filtered = userFiltered();
     return header(
         'Quản lý người dùng',
-        'Tìm kiếm, thêm, sửa và kiểm soát trạng thái tài khoản khách hàng, nhân viên và quản trị viên.',
+        'Tìm kiếm và quản lý tài khoản khách hàng, nhân viên.',
         button('Thêm người dùng', 'add-user', true, 'plus'),
     ) + `
         <section class="card table-card">
@@ -36,7 +38,7 @@ function usersPage() {
                         <input class="field search-field" id="user-search" placeholder="Tìm mã, tên, email..." value="${esc(userSearch)}" aria-label="Tìm người dùng">
                         <select class="select" id="user-role" aria-label="Lọc vai trò">
                             <option value="">Tất cả vai trò</option>
-                            ${permissionRoles.map(role => `<option value="${role}" ${userRole === role ? 'selected' : ''}>${roleLabels[role]}</option>`).join('')}
+                            ${listedRoles.map(role => `<option value="${role}" ${userRole === role ? 'selected' : ''}>${roleLabels[role]}</option>`).join('')}
                         </select>
                         <select class="select" id="user-status" aria-label="Lọc trạng thái">
                             <option value="">Tất cả trạng thái</option>
@@ -121,13 +123,13 @@ async function saveUser(url, method, payload, onSaved) {
             body: JSON.stringify(payload),
         });
         if (response.redirected || response.status === 419) {
-            toast('Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.');
+            toast('Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.', 'warning');
             return;
         }
 
         if (!response.ok) {
             const error = await response.json();
-            toast(Object.values(error.errors ?? {}).flat()[0] ?? error.message ?? 'Không thể lưu tài khoản.');
+            toast(Object.values(error.errors ?? {}).flat()[0] ?? error.message ?? 'Không thể lưu tài khoản.', 'error');
             return;
         }
 
@@ -142,9 +144,9 @@ async function saveUser(url, method, payload, onSaved) {
             closeModal();
         }
         onSaved();
-        toast('Đã lưu tài khoản.');
+        toast('Đã lưu tài khoản.', 'success');
     } catch {
-        toast('Không thể lưu tài khoản. Vui lòng thử lại.');
+        toast('Không thể lưu tài khoản. Vui lòng thử lại.', 'error');
     } finally {
         submitButton.disabled = false;
     }

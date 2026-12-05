@@ -40,23 +40,35 @@
     </div>
 @endif
 
+@php
+    $visibleCategories = 6;
+    $selectedCategoryIndex = (int) $categories->keys()->search($category, true);
+    $firstCategory = max(0, $selectedCategoryIndex - $visibleCategories + 1);
+@endphp
 <section id="danh-muc" class="container-site {{ $keyword === '' && $category === '' ? 'pt-3' : 'pt-7' }}">
     <div class="rounded-xl bg-white p-5 sm:p-6">
-        <div class="mb-5 flex items-end justify-between gap-3"><div><span class="section-eyebrow">KHÁM PHÁ BOOKVERSE</span><h2 class="section-title">Danh mục sách</h2></div><a href="{{ route('home') }}#danh-muc" class="inline-flex items-center gap-1 text-xs font-semibold text-[#d92768]">Tất cả <x-icon name="chevron-right" class="h-4 w-4" /></a></div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div><span class="section-eyebrow">KHÁM PHÁ BOOKVERSE</span><h2 class="section-title">Danh mục sách</h2></div>
+            @if($keyword !== '' || $category !== '')
+                <a href="{{ route('home') }}#danh-muc" class="text-xs font-semibold text-[#d92768]">Tất cả</a>
+            @endif
+        </div>
+        <x-item-carousel id="category-pages" label="Điều hướng danh mục sách" :item-count="$categories->count()" :visible-count="$visibleCategories" :start="$firstCategory" grid-class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
             @forelse($categories as $cat)
-                <a href="{{ route('home', ['category' => $cat['slug']]) }}" class="group flex flex-col items-center gap-2.5 rounded-lg px-1 py-2 text-center transition hover:bg-[#fff8fa] {{ $category === $cat['slug'] ? 'ring-1 ring-pink-200 bg-pink-50' : '' }}">
-                    @if ($cat['image'])
-                        <img src="{{ asset('images/categories/' . $cat['image']) }}" alt="" loading="lazy" class="h-[88px] w-[68px] rounded-md object-cover shadow-sm transition group-hover:-translate-y-0.5 sm:h-[100px] sm:w-[76px]">
-                    @else
-                        <span class="grid h-[88px] w-[68px] place-items-center rounded-md bg-[#fff0f5] text-[#d92768] sm:h-[100px] sm:w-[76px]"><x-icon name="book" class="h-7 w-7" /></span>
-                    @endif
-                    <span class="max-w-[115px] text-[12px] font-semibold leading-4 text-[#524e5b] sm:text-[13px]">{{ $cat['name'] }}</span>
-                </a>
+                <div data-carousel-item @if($loop->index < $firstCategory || $loop->index >= $firstCategory + $visibleCategories) hidden @endif>
+                    <a href="{{ route('home', ['category' => $cat['slug']]) }}" @if($category === $cat['slug']) aria-current="page" @endif class="group flex flex-col items-center gap-2.5 rounded-lg px-1 py-2 text-center transition hover:bg-[#fff8fa] {{ $category === $cat['slug'] ? 'ring-1 ring-pink-200 bg-pink-50' : '' }}">
+                        @if ($cat['image'])
+                            <img src="{{ asset('images/categories/' . $cat['image']) }}" alt="" loading="lazy" class="h-[88px] w-[68px] rounded-md object-cover shadow-sm transition group-hover:-translate-y-0.5 sm:h-[100px] sm:w-[76px]">
+                        @else
+                            <span class="grid h-[88px] w-[68px] place-items-center rounded-md bg-[#fff0f5] text-[#d92768] sm:h-[100px] sm:w-[76px]"><x-icon name="book" class="h-7 w-7" /></span>
+                        @endif
+                        <span class="max-w-[115px] text-[12px] font-semibold leading-4 text-[#524e5b] sm:text-[13px]">{{ $cat['name'] }}</span>
+                    </a>
+                </div>
             @empty
                 <p class="col-span-full text-sm text-[#777482]">Hiện chưa có danh mục đang mở bán.</p>
             @endforelse
-        </div>
+        </x-item-carousel>
     </div>
 </section>
 
@@ -73,7 +85,9 @@
     <section id="sach-uu-dai" class="container-site mt-5">
         <div class="overflow-hidden rounded-xl border border-[#ffd1df] bg-[#fff0f5]">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#ffd3df] px-5 py-4 sm:px-6"><div class="flex items-center gap-3"><span class="rounded-md bg-[#e83f75] px-2.5 py-1 text-xs font-extrabold uppercase tracking-[.09em] text-white">SALE</span><h2 class="text-[19px] font-extrabold text-[#b72858] sm:text-[23px]">Ưu đãi sách hay</h2><span class="hidden text-xs text-[#ad748c] sm:block">Giá tốt cho bạn đọc</span></div><a href="{{ route('home') }}#ban-chay" class="flex items-center gap-1 text-xs font-bold text-[#c63169]">Xem thêm <x-icon name="chevron-right" class="h-4 w-4" /></a></div>
-            <div class="book-grid px-3 py-4 sm:px-5 sm:py-5">@foreach($saleBooks as $book)<x-book-card :book="$book" />@endforeach</div>
+            <div class="px-3 py-4 sm:px-5 sm:py-5">
+                <x-book-carousel id="sale-book-pages" label="Điều hướng ưu đãi sách hay" :books="$saleBooks" />
+            </div>
         </div>
     </section>
 
@@ -84,7 +98,7 @@
 
     <section class="container-site mt-6 rounded-xl bg-white p-5 sm:p-6">
         <div class="mb-5 flex items-end justify-between gap-3"><div><span class="section-eyebrow">THÊM NHIỀU GỢI Ý</span><h2 class="section-title">Có thể bạn sẽ thích</h2></div><a href="{{ route('home') }}#danh-muc" class="inline-flex items-center gap-1 text-xs font-bold text-[#d92768]">Khám phá danh mục <x-icon name="chevron-right" class="h-4 w-4" /></a></div>
-        <div class="book-grid">@foreach($newBooks as $book)<x-book-card :book="$book" />@endforeach</div>
+        <x-book-carousel id="suggested-book-pages" label="Điều hướng sách gợi ý" :books="$newBooks" />
     </section>
 @endif
 @endsection

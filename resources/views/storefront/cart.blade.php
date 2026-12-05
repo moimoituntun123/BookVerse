@@ -55,6 +55,5 @@
             </form>
         </dialog>
     @endif
-    @if($errors->any())<div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
 </section>
 @endsection

@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\FulfillmentController;
+use App\Http\Controllers\Staff\InventoryController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,12 @@ Route::get('/thanh-toan', [BookVerseController::class, 'checkout'])
 
 Route::post('/thanh-toan/xac-nhan', [BookVerseController::class, 'confirmCheckout'])
     ->name('checkout.confirm');
+
+Route::get('/thanh-toan/cho-xu-ly/{code}', [BookVerseController::class, 'checkoutQueue'])
+    ->middleware('auth')->whereUlid('code')->name('checkout.queue.show');
+
+Route::post('/thanh-toan/cho-xu-ly/{code}', [BookVerseController::class, 'processCheckoutQueue'])
+    ->middleware('auth')->whereUlid('code')->name('checkout.queue.process');
 
 Route::get('/thanh-toan/hoa-don/{code}', [BookVerseController::class, 'showInvoice'])
     ->whereUlid('code')
@@ -98,8 +105,14 @@ Route::get('/nhan-vien', StaffDashboardController::class)
     ->middleware(EnsureRole::class.':staff')
     ->name('staff.dashboard');
 Route::prefix('nhan-vien')->name('staff.')->middleware(EnsureRole::class.':staff')->group(function () {
+    Route::get('/danh-muc-sach', [StaffDashboardController::class, 'catalog'])->name('catalog.index');
+    Route::get('/ton-kho', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::post('/ton-kho', [InventoryController::class, 'store'])->name('inventory.store');
+    Route::post('/ton-kho/sku', [InventoryController::class, 'storeSku'])->name('inventory.skus.store');
     Route::get('/giao-nhan', [FulfillmentController::class, 'index'])->name('fulfillment.index');
     Route::patch('/giao-nhan/{code}', [FulfillmentController::class, 'update'])->whereUlid('code')->name('fulfillment.update');
+    Route::get('/don-hang', [FulfillmentController::class, 'index'])->name('orders.index');
+    Route::get('/don-hang/{code}', [FulfillmentController::class, 'show'])->whereUlid('code')->name('orders.show');
     Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');
     Route::post('/sach', [BookController::class, 'store'])->name('books.store');
 });
@@ -111,14 +124,23 @@ Route::prefix('admin')->name('admin.')->middleware(EnsureRole::class.':admin')->
     Route::get('/nhat-ky', [ActivityLogController::class, 'index'])->name('activity.index');
     Route::get('/nhat-ky/xuat', [ActivityLogController::class, 'export'])->name('activity.export');
     Route::put('/permissions', RolePermissionController::class)->name('permissions.update');
+    Route::get('/danh-muc', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/danh-muc/them', [CategoryController::class, 'create'])->name('categories.create');
     Route::post('/danh-muc', [CategoryController::class, 'store'])->name('categories.store');
+    Route::get('/danh-muc/{category}/sua', [CategoryController::class, 'edit'])->name('categories.edit');
+    Route::patch('/danh-muc/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/danh-muc/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+    Route::get('/sach', [BookController::class, 'index'])->name('books.index');
     Route::get('/sach/them', [BookController::class, 'create'])->name('books.create');
     Route::post('/sach', [BookController::class, 'store'])->name('books.store');
+    Route::get('/sach/{book}/sua', [BookController::class, 'edit'])->whereNumber('book')->name('books.edit');
+    Route::patch('/sach/{book}', [BookController::class, 'update'])->whereNumber('book')->name('books.update');
+    Route::delete('/sach/{book}', [BookController::class, 'destroy'])->whereNumber('book')->name('books.destroy');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
     Route::post('/vouchers', [AdminVoucherController::class, 'store'])->name('vouchers.store');
     Route::patch('/vouchers/{code}', [AdminVoucherController::class, 'update'])->name('vouchers.update');
     Route::patch('/vouchers/{code}/status', [AdminVoucherController::class, 'updateStatus'])->name('vouchers.status');
+    Route::patch('/vouchers/{code}/restore', [AdminVoucherController::class, 'restore'])->name('vouchers.restore');
 });

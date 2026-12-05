@@ -6,8 +6,14 @@
   <meta name="color-scheme" content="light">
   <title>@yield('title', 'Nhân viên | BookVerse')</title>
   <link rel="stylesheet" href="{{ asset('staff-assets/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ asset('shared-assets/notifications.css') }}">
 </head>
-<body @isset($overviewData) data-staff-overview="{{ $overviewData }}" @endisset @if (!empty($bookCreateUrl)) data-book-create-url="{{ $bookCreateUrl }}" @endif>
+@php
+    $canManageCatalog = \App\Support\RolePermissions::allows((int) auth()->user()->role, 'catalog');
+    $canHandleOrders ??= \App\Support\RolePermissions::allows((int) auth()->user()->role, 'orders');
+    $orderScope = request()->query('scope', 'all');
+@endphp
+<body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7c-3-2-7-2-10-1v13c4-1 7-1 10 1 3-2 6-2 10-1V6c-4-1-7-1-10 1Z"/><path d="M12 7v13"/></symbol>
   <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -19,6 +25,7 @@
   <symbol id="i-return" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 10h4l3 4v4h-7z"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 9v6m4-6v6m4-6v6"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -45,28 +52,32 @@
     <div class="brand"><div class="brand-icon"><svg><use href="#i-book"/></svg></div><div><div class="brand-title">Book<span>Verse</span></div><div class="brand-sub">STAFF WORKSPACE</div></div></div>
     <nav class="nav" aria-label="Điều hướng nhân viên">
       <div class="nav-caption">KHÔNG GIAN LÀM VIỆC</div>
-      <a class="nav-item" data-view="overview" href="{{ route('staff.dashboard') }}"><svg><use href="#i-dashboard"/></svg> Tổng quan</a>
-      <a class="nav-item @if (request()->routeIs('staff.books.create')) active @endif" data-view="catalog" href="{{ route('staff.dashboard', ['view' => 'catalog']) }}"><svg><use href="#i-books"/></svg> Đầu sách &amp; biến thể</a>
-      <a class="nav-item" data-view="warehouse" href="{{ route('staff.dashboard', ['view' => 'warehouse']) }}"><svg><use href="#i-warehouse"/></svg> Tồn kho &amp; nhập/xuất</a>
-      <div class="nav-caption" style="margin-top:24px">VẬN HÀNH ĐƠN HÀNG</div>
-      @if (\App\Support\RolePermissions::allows((int) auth()->user()->role, 'orders'))
-        <a class="nav-item {{ request()->routeIs('staff.fulfillment.*') ? 'active' : '' }}" href="{{ route('staff.fulfillment.index') }}"><svg><use href="#i-truck"/></svg> Giao và nhận lại hàng</a>
+      <a class="nav-item {{ request()->routeIs('staff.dashboard') ? 'active' : '' }}" href="{{ route('staff.dashboard') }}"><svg><use href="#i-dashboard"/></svg> Tổng quan</a>
+      @if ($canManageCatalog)
+        <a class="nav-item {{ request()->routeIs('staff.catalog.*', 'staff.books.*') ? 'active' : '' }}" href="{{ route('staff.catalog.index') }}"><svg><use href="#i-books"/></svg> Đầu sách &amp; biến thể</a>
+        <a class="nav-item {{ request()->routeIs('staff.inventory.*') ? 'active' : '' }}" href="{{ route('staff.inventory.index') }}"><svg><use href="#i-warehouse"/></svg> Tồn kho &amp; nhập/xuất</a>
       @endif
-      <a class="nav-item" data-view="orders" href="{{ route('staff.dashboard', ['view' => 'orders']) }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count" id="nav-orders">0</span>@endisset</a>
-      <a class="nav-item" data-view="delivery" href="{{ route('staff.dashboard', ['view' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Phiếu giao hàng</a>
-      <a class="nav-item" data-view="returns" href="{{ route('staff.dashboard', ['view' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
+      @if ($canHandleOrders)
+        <div class="nav-caption" style="margin-top:24px">VẬN HÀNH ĐƠN HÀNG</div>
+        <a class="nav-item {{ request()->routeIs('staff.orders.*') && ! in_array($orderScope, ['delivery', 'returns'], true) ? 'active' : '' }}" href="{{ route('staff.orders.index') }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count">{{ $overviewData['pendingCount'] }}</span>@endisset</a>
+        <a class="nav-item {{ request()->routeIs('staff.fulfillment.*') ? 'active' : '' }}" href="{{ route('staff.fulfillment.index') }}"><svg><use href="#i-truck"/></svg> Giao và nhận lại hàng</a>
+        <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'delivery' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Đơn giao hàng</a>
+        <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'returns' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
+      @endif
     </nav>
     <div class="sidebar-bottom"><div class="sidebar-footer">BookVerse • Giao diện nhân viên</div></div>
   </aside>
   <div class="main">
     <header class="topbar">
       <div class="top-left"><button class="mini-icon hamburger" id="menu-toggle" type="button" aria-label="Menu điều hướng" aria-controls="sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><div class="breadcrumb">BookVerse <span style="padding:0 7px">/</span> <b id="crumb">@yield('breadcrumb', 'Tổng quan')</b></div></div>
-      <div class="top-right">@isset($overviewData)<label class="searchbox"><svg><use href="#i-search"/></svg><input id="global-search" type="search" placeholder="Tìm sách, SKU, mã đơn..." aria-label="Tìm kiếm toàn hệ thống" /></label><button class="mini-icon" id="notification-btn" title="Xem việc cần xử lý" aria-label="Xem việc cần xử lý"><svg><use href="#i-bell"/></svg></button>@endisset<div class="staff-profile"><div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name ?? 'NV', 0, 2)) }}</div><div class="profile-text"><div class="profile-name">{{ auth()->user()->name }}</div><div class="profile-role">Nhân viên</div></div></div><form action="{{ route('logout') }}" method="POST">@csrf<button type="submit" class="btn sm danger">Đăng xuất</button></form></div>
+      <div class="top-right"><div class="staff-profile"><div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name ?? 'NV', 0, 2)) }}</div><div class="profile-text"><div class="profile-name">{{ auth()->user()->name }}</div><div class="profile-role">Nhân viên</div></div></div><form action="{{ route('logout') }}" method="POST">@csrf<button type="submit" class="btn sm danger">Đăng xuất</button></form></div>
     </header>
     <main class="workspace" id="workspace">@yield('content')<div class="footer">© BookVerse · Giao diện quản lý dành cho nhân viên</div></main>
   </div>
 </div>
+<x-notifications />
+<script type="module" src="{{ asset('shared-assets/notifications.js') }}"></script>
 <script type="module" src="{{ asset('staff-assets/navigation.js') }}"></script>
-@stack('scripts')
+@yield('staff-scripts')
 </body>
 </html>

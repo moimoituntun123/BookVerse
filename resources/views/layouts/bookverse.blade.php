@@ -7,6 +7,7 @@
     <meta name="description" content="BookVerse">
     <title>@yield('title', 'BookVerse - Nhà sách trực tuyến')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('shared-assets/notifications.css') }}">
 </head>
 <body class="bg-[#f7f7f8] text-[#292935] antialiased">
     @php
@@ -81,13 +82,6 @@
         </nav>
     </header>
 
-    @if(session('success'))
-        <div class="container-site pt-4"><div class="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"><x-icon name="check-circle" class="h-5 w-5" /> {{ session('success') }}</div></div>
-    @endif
-    @if(session('notice'))
-        <div class="container-site pt-4"><div class="rounded-lg border border-pink-200 bg-pink-50 px-4 py-3 text-sm text-[#aa2b5a]">{{ session('notice') }}</div></div>
-    @endif
-
     <main class="min-h-[65vh]">@yield('content')</main>
 
     <footer class="mt-12 border-t border-[#ececf0] bg-white">
@@ -99,5 +93,7 @@
         </div>
         <div class="border-t border-[#f1edf0] py-4"><div class="container-site text-center text-xs text-[#92919c] sm:text-left">© 2026 BookVerse.</div></div>
     </footer>
+    <x-notifications />
+    <script type="module" src="{{ asset('shared-assets/notifications.js') }}"></script>
 </body>
 </html>

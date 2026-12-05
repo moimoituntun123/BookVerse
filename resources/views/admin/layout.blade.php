@@ -7,6 +7,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Quản trị viên | BookVerse')</title>
     <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('shared-assets/notifications.css') }}">
 </head>
 <body @isset($dashboardData) data-dashboard="{{ json_encode($dashboardData, JSON_THROW_ON_ERROR) }}" @endisset>
     @include('admin.icons')
@@ -23,6 +24,8 @@
         </div>
     </div>
 
+    <x-notifications />
+    <script type="module" src="{{ asset('shared-assets/notifications.js') }}"></script>
     <script type="module" src="{{ asset('admin-assets/navigation.js') }}"></script>
     @stack('scripts')
 </body>

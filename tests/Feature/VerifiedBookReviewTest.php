@@ -12,6 +12,8 @@ beforeEach(function () {
     $this->seed(BookCatalogSeeder::class);
     $this->buyer = User::factory()->create();
     $this->bookId = DB::table('books')->where('book_code', 'nha-gia-kim')->value('book_id');
+    DB::table('book_variants')->where('book_id', $this->bookId)->update(['stock_on_hand' => 10]);
+    $this->variantId = DB::table('book_variants')->where('book_id', $this->bookId)->value('variant_id');
     $this->code = (string) Str::ulid();
     $this->actingAs($this->buyer)->withSession([
         'bookverse_invoice_code' => $this->code,
@@ -32,9 +34,10 @@ it('requires the buyer to confirm receipt before rating a purchased title', func
 
     $staff = User::factory()->create(['role' => 2, 'account_status' => 1]);
     $this->actingAs($staff)->get(route('staff.fulfillment.index'))->assertOk()->assertSee($this->code);
-    foreach (['pending', 'confirmed', 'packed'] as $status) {
-        $this->patch(route('staff.fulfillment.update', $this->code), ['status' => $status])->assertRedirect();
-    }
+    $this->patch(route('staff.fulfillment.update', $this->code), [
+        'status' => 'pending', 'codes' => [$this->variantId => 'BV-DEMO-NHA-GIA-KIM'],
+    ])->assertSessionHasNoErrors();
+    $this->patch(route('staff.fulfillment.update', $this->code), ['status' => 'packed'])->assertRedirect();
     $this->patch($receive)->assertNotFound();
     $this->actingAs($this->buyer)->post($this->reviewUrl, ['stars' => 5])->assertSessionHasErrors('order');
     $this->patch($receive)->assertSessionHas('success');
@@ -79,9 +82,13 @@ it('averages one vote per buyer across orders and quantities', function () {
 it('locks reviews as soon as a return is requested and after it is processed', function () {
     $return = route('orders.return', $this->code);
     $this->post($return)->assertSessionHasErrors('order');
-    DB::table('orders')->where('order_code', $this->code)->update(['status' => 'shipping']);
-    $this->patch(route('orders.receive', $this->code))->assertSessionHas('success');
     $staff = User::factory()->create(['role' => 2, 'account_status' => 1]);
+    $this->actingAs($staff);
+    $this->patch(route('staff.fulfillment.update', $this->code), [
+        'status' => 'pending', 'codes' => [$this->variantId => 'BV-DEMO-NHA-GIA-KIM'],
+    ])->assertSessionHasNoErrors();
+    $this->patch(route('staff.fulfillment.update', $this->code), ['status' => 'packed'])->assertRedirect();
+    $this->actingAs($this->buyer)->patch(route('orders.receive', $this->code))->assertSessionHas('success');
     $this->actingAs($staff)->post($return)->assertNotFound();
     $this->actingAs($this->buyer)->post($return)->assertSessionHas('success');
     $this->post($this->reviewUrl, ['stars' => 4])->assertSessionHasErrors('order');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\DashboardOrderMetrics;
+use App\Support\Inventory;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,17 @@ class OrderController extends Controller
     {
         $order = DB::table('orders')->where('customer_id', $request->user()->getKey())->where('order_code', $code);
 
-        if ((clone $order)->where('status', 'pending')->update(['status' => 'canceled']) === 1) {
+        $canceled = DB::transaction(function () use ($order, $code): bool {
+            if ((clone $order)->where('status', 'pending')->update(['status' => 'canceled']) !== 1) {
+                return false;
+            }
+
+            Inventory::applyOrderStatus($code, 'canceled');
+
+            return true;
+        }, 3);
+
+        if ($canceled) {
             return redirect()->route('orders.index')->with('success', 'Đã hủy đơn hàng.');
         }
 

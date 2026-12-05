@@ -15,13 +15,6 @@
             <div class="mb-7"><h2 class="text-[27px] font-extrabold tracking-tight">Đăng nhập</h2><p class="mt-2 text-sm text-[#888491]">Rất vui được gặp lại bạn ở BookVerse!</p></div>
             <form action="{{ route('login.submit') }}" method="POST" class="space-y-4">
                 @csrf
-                @if ($errors->any())
-                    <div class="rounded-lg bg-red-50 px-3 py-3 text-sm text-red-700" role="alert">
-                        @foreach ($errors->all() as $error)
-                            <p>{{ $error }}</p>
-                        @endforeach
-                    </div>
-                @endif
                 <div><label for="login-email" class="mb-1.5 block text-sm font-semibold">Email</label><div class="auth-input-wrap"><x-icon name="mail" class="h-5 w-5 shrink-0 text-[#a5a0ac]" /><input id="login-email" name="email" type="email" autocomplete="email" value="{{ old('email') }}" placeholder="example@gmail.com" required class="auth-input"></div></div>
                 <div><div class="mb-1.5 flex items-center justify-between"><label for="login-password" class="text-sm font-semibold">Mật khẩu</label></div><div class="auth-input-wrap"><x-icon name="lock" class="h-5 w-5 shrink-0 text-[#a5a0ac]" /><input id="login-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Nhập mật khẩu" required class="auth-input"><button type="button" data-toggle-password aria-label="Hiện hoặc ẩn mật khẩu" class="text-[#8e8995] hover:text-[#d92768]"><x-icon name="eye" class="h-5 w-5" /></button></div></div>
                 <button type="submit" class="button-pink mt-2 w-full py-3.5">Đăng nhập</button>

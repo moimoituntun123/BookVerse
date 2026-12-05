@@ -11,6 +11,9 @@
     </nav>
 
     <h1 class="mb-6 text-[25px] font-extrabold tracking-tight sm:text-[29px]">Thanh toán đơn hàng</h1>
+    @if ($errors->has('inventory'))
+        <p class="mb-5 text-sm"><a class="font-semibold text-[#d92768] underline" href="{{ route('cart') }}">Quay lại giỏ hàng</a></p>
+    @endif
 
     <form id="checkout-confirm" action="{{ route('checkout.confirm') }}" method="POST" novalidate class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         @csrf
@@ -26,6 +29,10 @@
                                 <p class="line-clamp-2 text-sm font-bold">{{ $book['title'] }}</p>
                                 <p class="mt-1 text-xs text-[#93909d]">{{ $item['variant']->label }}</p>
                                 <p class="mt-2 text-xs text-[#777482]">Số lượng: {{ $item['quantity'] }}</p>
+                                @php $available = $item['variant']->stock_on_hand - $item['variant']->stock_reserved; @endphp
+                                @if ($available < $item['quantity'])
+                                    <p class="mt-1 text-xs text-red-700">{{ $available ? 'Chỉ còn '.$available.' cuốn khả dụng.' : 'Phiên bản này đã hết hàng.' }}</p>
+                                @endif
                             </div>
                             <strong class="shrink-0 text-sm text-[#e23560]">{{ number_format($item['lineTotal'], 0, ',', '.') }}đ</strong>
                         </div>

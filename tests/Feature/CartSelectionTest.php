@@ -301,6 +301,7 @@ it('shows field errors when checkout contact details are incomplete', function (
 });
 
 it('creates an invoice with the chosen payment method and shows VietQR only for bank transfer', function (string $method) {
+    DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->update(['stock_on_hand' => 1]);
     $details = [
         'name' => 'Nguyễn Văn An',
         'phone_number' => '0912345678',

@@ -66,17 +66,17 @@ export async function savePermissions(button) {
             body: JSON.stringify({ permissions: payload }),
         });
         if (response.redirected || response.status === 419) {
-            toast('Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.');
+            toast('Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.', 'warning');
             return;
         }
         if (!response.ok) {
-            toast('Không thể lưu ma trận phân quyền. Vui lòng thử lại.');
+            toast('Không thể lưu ma trận phân quyền. Vui lòng thử lại.', 'error');
             return;
         }
         const result = await response.json();
-        toast(result.message);
+        toast(result.message, 'success');
     } catch {
-        toast('Không thể lưu ma trận phân quyền. Vui lòng thử lại.');
+        toast('Không thể lưu ma trận phân quyền. Vui lòng thử lại.', 'error');
     } finally {
         button.disabled = false;
     }

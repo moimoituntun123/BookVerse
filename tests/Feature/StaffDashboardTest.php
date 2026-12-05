@@ -34,15 +34,26 @@ it('loads real catalog counts and recent orders for staff', function () {
     }
 
     $response = $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk()
-        ->assertSee('data-staff-overview', false);
-    $overview = json_decode($response->viewData('overviewData'), true, flags: JSON_THROW_ON_ERROR);
+        ->assertSee('Tổng quan công việc')
+        ->assertSee(route('staff.orders.show', $codes['packed']), false);
+    $overview = $response->viewData('overviewData');
 
     expect($overview['bookCount'])->toBe(DB::table('books')->count() - 1)
         ->and($overview['variantCount'])->toBe(DB::table('book_variants')->count() - 2)
         ->and($overview['pendingCount'])->toBe(1)
         ->and($overview['shippingCount'])->toBe(1)
-        ->and(array_column($overview['workOrders'], 'order_code'))->toBe([$codes['packed'], $codes['pending']])
-        ->and($overview['workOrders'][0]['name'])->toBe($customer->name)
-        ->and((int) $overview['workOrders'][0]['total'])->toBe(135000)
-        ->and($overview['recentOrders'][0]['order_code'])->toBe($codes['completed']);
+        ->and($overview['workOrders']->pluck('order_code')->all())->toBe([$codes['packed'], $codes['pending']])
+        ->and($overview['workOrders']->first()->name)->toBe($customer->name)
+        ->and((int) $overview['workOrders']->first()->total)->toBe(135000)
+        ->and($overview['recentOrders']->first()->order_code)->toBe($codes['completed']);
+});
+
+it('opens the database catalog from the old staff catalog link', function () {
+    $this->seed(BookCatalogSeeder::class);
+    $staff = User::factory()->create(['role' => 2, 'account_status' => true]);
+
+    $this->actingAs($staff)->get(route('staff.dashboard', ['view' => 'catalog']))->assertRedirect(route('staff.catalog.index'));
+    $this->get(route('staff.catalog.index', ['q' => 'BV-DEMO-NHA-GIA-KIM']))
+        ->assertOk()->assertSee('Nhà Giả Kim')->assertSee('BV-DEMO-NHA-GIA-KIM')
+        ->assertDontSee('BV-DEMO-BAN-DO-BAU-TROI');
 });

@@ -1,5 +1,65 @@
 // JavaScript thuần, không cần thư viện, không kết nối DB.
 document.addEventListener('DOMContentLoaded', () => {
+    const checkoutQueue = document.querySelector('[data-checkout-queue]');
+    if (checkoutQueue) {
+        const retry = window.setTimeout(() => checkoutQueue.requestSubmit(), 1500);
+        checkoutQueue.addEventListener('submit', () => {
+            window.clearTimeout(retry);
+            checkoutQueue.querySelector('button').disabled = true;
+        });
+    }
+
+    document.querySelectorAll('[data-item-carousel]').forEach((carousel) => {
+        const items = [...carousel.querySelectorAll('[data-carousel-item]')];
+        const visibleCount = Number(carousel.dataset.visibleCount);
+        const lastStart = items.length - visibleCount;
+        const previous = carousel.querySelector('[data-carousel-prev]');
+        const next = carousel.querySelector('[data-carousel-next]');
+        const status = carousel.querySelector('[data-carousel-status]');
+        let start = items.findIndex((item) => !item.hidden);
+
+        const slide = (direction) => {
+            const target = start + direction;
+            if (target < 0 || target > lastStart) return;
+
+            const visibleItems = items.slice(start, start + visibleCount);
+            const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const positions = animate
+                ? new Map(visibleItems.map((item) => [item, item.getBoundingClientRect()]))
+                : new Map();
+            visibleItems.forEach((item) => item.getAnimations().forEach((animation) => animation.cancel()));
+
+            const leaving = direction > 0 ? start : start + visibleCount - 1;
+            const entering = direction > 0 ? target + visibleCount - 1 : target;
+            items[leaving].hidden = true;
+            items[entering].hidden = false;
+            start = target;
+
+            if (animate) {
+                const nextItems = items.slice(start, start + visibleCount);
+                const nextPositions = nextItems.map((item) => item.getBoundingClientRect());
+                nextItems.forEach((item, index) => {
+                    const from = positions.get(item);
+                    const to = nextPositions[index];
+                    const staysOnRow = from && Math.abs(from.top - to.top) < 1;
+                    const distance = staysOnRow ? from.left - to.left : direction * 16;
+
+                    item.animate(
+                        [{ transform: `translateX(${distance}px)`, opacity: staysOnRow ? 1 : 0 }, { transform: 'none', opacity: 1 }],
+                        { duration: 220, easing: 'ease-out' },
+                    );
+                });
+            }
+
+            previous.setAttribute('aria-disabled', String(start === 0));
+            next.setAttribute('aria-disabled', String(start === lastStart));
+            status.textContent = `Mục ${start + 1}–${start + visibleCount} / ${items.length}`;
+        };
+
+        previous.addEventListener('click', () => slide(-1));
+        next.addEventListener('click', () => slide(1));
+    });
+
     document.querySelectorAll('[data-book-gallery][data-autoplay-interval]').forEach((gallery) => {
         const images = [...gallery.querySelectorAll('[data-gallery-image]')];
         const thumbnails = [...gallery.querySelectorAll('[data-gallery-thumbnail]')];
@@ -292,6 +352,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (input.valueAsNumber === quantity) input.value = savedQuantities.get(input);
                     status.textContent = 'Không thể cập nhật. Vui lòng thử lại.';
                     status.classList.add('text-red-700');
+                    document.dispatchEvent(new CustomEvent('bookverse:notify', {
+                        detail: { message: status.textContent, tone: 'error' },
+                    }));
                 }
             }
             saving = false;

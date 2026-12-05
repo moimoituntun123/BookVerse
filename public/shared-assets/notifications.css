@@ -1,0 +1,68 @@
+.bookverse-notifications {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 200;
+    display: grid;
+    gap: 8px;
+    width: min(440px, calc(100% - 32px));
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.bookverse-notification {
+    padding: 15px 18px;
+    border: 1px solid #ecc9d7;
+    border-radius: 12px;
+    background: #fff5f9;
+    box-shadow: 0 12px 36px #32233330;
+    color: #792746;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    overflow-wrap: anywhere;
+    animation: bookverse-notification-exit 650ms ease-in 5s forwards;
+}
+
+.bookverse-notification[data-tone="success"] {
+    border-color: #bde5ca;
+    background: #f0fcf4;
+    color: #175b34;
+}
+
+.bookverse-notification[data-tone="warning"] {
+    border-color: #efd69c;
+    background: #fff8e6;
+    color: #75470a;
+}
+
+.bookverse-notification[data-tone="error"] {
+    border-color: #efc5c9;
+    background: #fff2f3;
+    color: #8c2431;
+}
+
+.bookverse-notification ul {
+    max-height: 55vh;
+    margin: 0;
+    padding-inline-start: 20px;
+    overflow: auto;
+    list-style: disc;
+    text-align: start;
+    pointer-events: auto;
+}
+
+@keyframes bookverse-notification-exit {
+    to {
+        transform: translateY(var(--notification-exit-offset, -44px));
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bookverse-notification {
+        --notification-exit-offset: 0;
+    }
+}

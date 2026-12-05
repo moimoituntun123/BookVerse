@@ -26,6 +26,7 @@ it('lets an admin save and deactivate a real voucher', function () {
     $this->actingAs($admin)->postJson(route('admin.vouchers.store'), [
         'voucher_code' => 'SAVE20',
         'voucher_name' => 'Voucher giảm 20%',
+        'description' => 'Áp dụng cho đơn sách từ 100.000đ.',
         'voucher_type' => 'percent',
         'discount_value' => '20.00',
         'minimum_order_amount' => '100000',
@@ -33,7 +34,10 @@ it('lets an admin save and deactivate a real voucher', function () {
         'start_date' => null,
         'end_date' => null,
         'quantity' => '50',
-    ])->assertCreated()->assertJsonPath('status', 1);
+    ])->assertCreated()->assertJsonPath('status', 1)
+        ->assertJsonPath('description', 'Áp dụng cho đơn sách từ 100.000đ.');
+
+    $this->get(route('vouchers.index'))->assertOk()->assertSee('Áp dụng cho đơn sách từ 100.000đ.');
 
     $this->patchJson(route('admin.vouchers.status', 'SAVE20'), ['status' => false])
         ->assertOk()->assertJsonPath('status', 0);
@@ -44,6 +48,24 @@ it('lets an admin save and deactivate a real voucher', function () {
     $this->post(route('vouchers.claim', 'SAVE20'))->assertNotFound();
 });
 
+it('updates, preserves and clears an optional voucher description', function () {
+    $admin = User::factory()->create(['role' => 3, 'account_status' => true]);
+    $url = route('admin.vouchers.update', 'BOOK10');
+    $fields = [
+        'voucher_name' => 'Giảm 10% tiền sách', 'voucher_type' => 'percent', 'discount_value' => 10,
+        'minimum_order_amount' => 0, 'maximum_discount' => null, 'start_date' => null,
+        'end_date' => null, 'quantity' => null, 'status' => true,
+    ];
+
+    $this->actingAs($admin)->patchJson($url, $fields + ['description' => 'Ưu đãi mỗi ngày.'])
+        ->assertOk()->assertJsonPath('description', 'Ưu đãi mỗi ngày.');
+    $this->patchJson($url, $fields)->assertOk()->assertJsonPath('description', 'Ưu đãi mỗi ngày.');
+    $this->patchJson($url, $fields + ['description' => str_repeat('a', 1001)])
+        ->assertUnprocessable()->assertJsonValidationErrors('description');
+    $this->patchJson($url, $fields + ['description' => null])->assertOk()->assertJsonPath('description', null);
+    $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'description' => null]);
+});
+
 it('rejects a status change by a customer', function () {
     $customer = User::factory()->create(['role' => 1, 'account_status' => true]);
 
@@ -51,6 +73,35 @@ it('rejects a status change by a customer', function () {
         ->assertForbidden();
     $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'status' => 1]);
 });
+
+it('restores an ended voucher only after its unavailable conditions are corrected', function (
+    ?string $endDate,
+    int $quantity,
+    array $invalid,
+    array $errors,
+    array $valid,
+) {
+    $this->travelTo(now('Asia/Ho_Chi_Minh')->setDate(2026, 12, 5));
+    $admin = User::factory()->create(['role' => 3, 'account_status' => true]);
+    DB::table('vouchers')->where('voucher_code', 'BOOK10')->update([
+        'start_date' => null, 'end_date' => $endDate, 'quantity' => $quantity, 'status' => 0,
+    ]);
+    $url = route('admin.vouchers.restore', 'BOOK10');
+
+    $this->actingAs($admin)->patchJson($url, $invalid)->assertUnprocessable()->assertJsonValidationErrors($errors);
+    $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'status' => 0, 'quantity' => $quantity, 'end_date' => $endDate]);
+
+    $this->patchJson($url, $valid)->assertOk()
+        ->assertJsonPath('status', 1)
+        ->assertJsonPath('quantity', $valid['quantity'] ?? $quantity)
+        ->assertJsonPath('end_date', $valid['end_date'] ?? $endDate);
+    $this->assertDatabaseHas('admin_activity_logs', ['admin_id' => $admin->getKey(), 'action' => 'Khôi phục voucher BOOK10']);
+    $this->patchJson($url, $valid)->assertConflict();
+})->with([
+    'expired' => ['2026-12-04', 7, ['end_date' => '2026-12-04'], ['end_date'], ['end_date' => '2026-12-05']],
+    'depleted' => [null, 0, ['quantity' => 0], ['quantity'], ['quantity' => 10]],
+    'expired and depleted' => ['2026-12-04', 0, [], ['end_date', 'quantity'], ['end_date' => '2026-12-31', 'quantity' => 10]],
+]);
 
 it('lets visitors open the voucher page and requires login to claim', function () {
     $this->get(route('home'))->assertOk()->assertSee('href="'.route('vouchers.index').'"', false);

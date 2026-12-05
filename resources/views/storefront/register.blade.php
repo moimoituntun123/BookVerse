@@ -15,21 +15,11 @@
             <div class="mb-6"><h2 class="text-[27px] font-extrabold tracking-tight">Tạo tài khoản</h2><p class="mt-2 text-sm text-[#888491]">Chào mừng bạn đến với BookVerse!</p></div>
             @if (session('registered'))
                 <div class="space-y-4">
-                    <p class="rounded-lg bg-green-50 px-3 py-3 text-sm text-green-800" role="status">Tạo tài khoản thành công. Nhấn xác nhận để chuyển đến trang đăng nhập.</p>
                     <a href="{{ route('login') }}" class="button-pink block w-full py-3.5 text-center">Xác nhận</a>
                 </div>
             @else
                 <form action="{{ route('register.submit') }}" method="POST" class="space-y-3.5">
                     @csrf
-                    @if ($errors->any())
-                        <div class="rounded-lg bg-red-50 px-3 py-3 text-sm text-red-700" role="alert">
-                            <ul class="list-inside list-disc">
-                                @foreach ($errors->all() as $error)
-                                    <li>{{ $error }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
                     <div><label for="name" class="mb-1.5 block text-sm font-semibold">Họ và tên</label><div class="auth-input-wrap"><x-icon name="user" class="h-5 w-5 shrink-0 text-[#a5a0ac]" /><input id="name" name="name" type="text" autocomplete="name" value="{{ old('name') }}" placeholder="Nguyễn Văn A" minlength="2" maxlength="100" required class="auth-input"></div></div>
                     <div><label for="register-email" class="mb-1.5 block text-sm font-semibold">Email</label><div class="auth-input-wrap"><x-icon name="mail" class="h-5 w-5 shrink-0 text-[#a5a0ac]" /><input id="register-email" name="email" type="email" autocomplete="email" value="{{ old('email') }}" maxlength="100" placeholder="example@gmail.com" required class="auth-input"></div></div>
                     <div><label for="phone-number" class="mb-1.5 block text-sm font-semibold">Số điện thoại</label><div class="auth-input-wrap"><input id="phone-number" name="phone_number" type="tel" autocomplete="tel" value="{{ old('phone_number') }}" maxlength="20" placeholder="0912345678" required class="auth-input"></div></div>

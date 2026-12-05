@@ -8,9 +8,6 @@
             <p class="mt-2 text-sm text-[#777482]">Theo dõi đơn đã đặt và xem lại hóa đơn.</p>
         </header>
 
-        @if ($errors->any())
-            <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $errors->first() }}</p>
-        @endif
         <div class="space-y-4">
             @forelse ($orders as $order)
                 @php

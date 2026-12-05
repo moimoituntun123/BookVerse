@@ -2,7 +2,7 @@ import { $, $$, closeModal, toast } from './ui.js';
 import { overview, setPeriod } from './overview.js';
 import { users, usersPage, userDialog, toggleUser, resetUserFilters, syncUserFilters } from './users.js';
 import { rolePage, savePermissions, updatePermissionChoice } from './roles.js';
-import { vouchers, vouchersPage, voucherDialog, toggleVoucher, getStatusVoucher, resetVoucherFilters, syncVoucherFilters } from './vouchers.js';
+import { vouchers, vouchersPage, voucherDialog, toggleVoucher, restoreVoucher, getStatusVoucher, resetVoucherFilters, syncVoucherFilters } from './vouchers.js';
 import { reportsPage, exportReport } from './reports.js';
 import { setMenuOpen } from './navigation.js';
 
@@ -39,6 +39,7 @@ function handleAction(btn) {
         case 'add-voucher': return voucherDialog(null, render);
         case 'edit-voucher': return voucherDialog(id, render);
         case 'toggle-voucher': return toggleVoucher(id, render);
+        case 'restore-voucher': return restoreVoucher(id, render);
         case 'save-roles': return savePermissions(btn);
         case 'export-report': return exportReport();
     }

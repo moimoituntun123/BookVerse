@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CheckoutQueue;
 use App\Support\DashboardOrderMetrics;
+use App\Support\Inventory;
 use App\Support\ShoppingCart;
 use App\Support\StorefrontCategories;
 use App\Support\VoucherCatalog;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BookVerseController extends Controller
@@ -32,11 +36,7 @@ class BookVerseController extends Controller
         $ids = $books->pluck('book_id');
         $variants = $activeVariants->whereIn('book_id', $ids)->orderBy('variant_id')
             ->get()->map(function ($variant) {
-                $variant->label = collect([
-                    $variant->cover_type,
-                    $variant->volume_number === null ? null : 'Tập '.$variant->volume_number,
-                    $variant->publication_year,
-                ])->filter()->implode(' · ');
+                $variant->label = Inventory::variantLabel($variant);
 
                 return $variant;
             })->groupBy('book_id');
@@ -66,6 +66,7 @@ class BookVerseController extends Controller
                     'has_sample' => $book->sample_pdf_path !== null,
                     'price' => (float) $defaultVariant->sale_price,
                     'original_price' => (float) $defaultVariant->original_price,
+                    'stock_available' => $bookVariants->sum(fn ($variant) => $variant->stock_on_hand - $variant->stock_reserved),
                     'variants' => $bookVariants,
                     'cover' => $gallery->first() ?? 'placeholder.svg',
                     'images' => $gallery->all(),
@@ -102,9 +103,9 @@ class BookVerseController extends Controller
             'categories' => $categories,
             'results' => $filtered,
             'bestBooks' => $books->take(10),
-            'saleBooks' => $books->where('original_price', '>', 0)
-                ->sortByDesc(fn ($book) => ($book['original_price'] - $book['price']) / $book['original_price'])->take(5)->values(),
-            'newBooks' => $books->reverse()->take(5)->values(),
+            'saleBooks' => $books->filter(fn ($book) => $book['original_price'] > $book['price'] && $book['original_price'] > 0)
+                ->sortByDesc(fn ($book) => ($book['original_price'] - $book['price']) / $book['original_price'])->values(),
+            'newBooks' => $books->reverse()->values(),
             'spotlight' => $books->firstWhere('slug', 'cay-cam-ngot-cua-toi'),
         ]);
     }
@@ -278,6 +279,9 @@ class BookVerseController extends Controller
         if ($invoice = $this->confirmedInvoice($request)) {
             return redirect()->route('checkout.invoice', $invoice->invoice_code);
         }
+        if ($queued = $this->currentCheckoutRequest($request)) {
+            return redirect()->route('checkout.queue.show', $queued->order_code);
+        }
 
         $summary = $this->checkoutSummary($request);
         if ($summary['items']->isEmpty()) {
@@ -309,10 +313,16 @@ class BookVerseController extends Controller
         if ($invoice = $this->confirmedInvoice($request)) {
             return redirect()->route('checkout.invoice', $invoice->invoice_code);
         }
+        if ($queued = $this->currentCheckoutRequest($request)) {
+            return $this->processCheckoutRequest($request, $queued);
+        }
 
         $summary = $this->checkoutSummary($request);
         if ($summary['items']->isEmpty()) {
             return redirect()->route('cart')->withErrors(['checkout' => 'Vui lòng chọn sản phẩm trước khi thanh toán.']);
+        }
+        if ($summary['items']->count() !== count($request->session()->get('bookverse_checkout', []))) {
+            return redirect()->route('cart')->withErrors(['checkout' => 'Một số sản phẩm đã chọn không còn trong giỏ hoặc đã ngừng bán. Vui lòng chọn lại sản phẩm.']);
         }
 
         $details = $request->validate([
@@ -332,58 +342,71 @@ class BookVerseController extends Controller
         ]);
 
         $code = $request->session()->remember('bookverse_invoice_code', fn () => (string) Str::ulid());
-        $items = $summary['items']->map(fn ($item) => [
-            'title' => $item['book']['title'],
-            'variant' => $item['variant']->label,
-            'quantity' => $item['quantity'],
-            'unit_price' => $item['book']['price'],
-            'line_total' => $item['lineTotal'],
-        ]);
-        $subtotal = (int) round($summary['subtotal']);
-        $discount = (int) round($summary['discount']);
-        $shipping = (int) round($summary['shipping']);
-        $total = (int) round($summary['total']);
+        $request->session()->put('bookverse_checkout_contact.'.$code, $details);
+        $position = CheckoutQueue::enqueue($code, $request->user()->getKey(), $details, $summary);
+        CheckoutQueue::processThrough($position);
 
-        $order = [
-            'customer_id' => $request->user()->getKey(),
-            'shipping_address' => $details['address'],
-            'subtotal' => $subtotal,
-            'discount' => $discount,
-            'shipping' => $shipping,
-            'total' => $total,
-        ];
+        return $this->checkoutRequestOutcome($request, $this->ownedCheckoutRequest($request, $code));
+    }
 
-        try {
-            DB::transaction(function () use ($order, $code, $details, $items, $summary): void {
-                $orderedAt = now();
-
-                DB::table('checkout_invoices')->insert($order + [
-                    'invoice_code' => $code,
-                    'recipient_name' => $details['name'],
-                    'phone_number' => $details['phone_number'],
-                    'items' => $items->toJson(JSON_THROW_ON_ERROR),
-                    'voucher_code' => $summary['coupon'],
-                    'created_at' => $orderedAt,
-                ]);
-
-                DB::table('orders')->insert($order + [
-                    'order_code' => $code,
-                    'ordered_at' => $orderedAt,
-                    'note' => $details['note'] ?? null,
-                    'payment_method' => $details['payment_method'] ?? 'bank_transfer',
-                ]);
-                $bookIds = $summary['items']->pluck('variant.book_id')->unique();
-                DB::table('order_books')->insert($bookIds->map(fn ($id) => [
-                    'order_code' => $code, 'book_id' => $id,
-                ])->values()->all());
-            });
-        } catch (UniqueConstraintViolationException $exception) {
-            if (! $this->confirmedInvoice($request)) {
-                throw $exception;
-            }
+    public function checkoutQueue(Request $request, string $code): Response|RedirectResponse
+    {
+        $queued = $this->ownedCheckoutRequest($request, $code);
+        if ($queued->status !== 'pending') {
+            return $this->checkoutRequestOutcome($request, $queued);
         }
 
-        return redirect()->route('checkout.invoice', $code);
+        return response()->view('storefront.checkout-queue', ['code' => $code])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function processCheckoutQueue(Request $request, string $code): RedirectResponse
+    {
+        return $this->processCheckoutRequest($request, $this->ownedCheckoutRequest($request, $code));
+    }
+
+    private function processCheckoutRequest(Request $request, stdClass $queued): RedirectResponse
+    {
+        if ($queued->status === 'pending') {
+            CheckoutQueue::processThrough($queued->id);
+            $queued = $this->ownedCheckoutRequest($request, $queued->order_code);
+        }
+
+        return $this->checkoutRequestOutcome($request, $queued);
+    }
+
+    private function checkoutRequestOutcome(Request $request, stdClass $queued): RedirectResponse
+    {
+        $code = $queued->order_code;
+        if ($queued->status === 'pending') {
+            return redirect()->route('checkout.queue.show', $code);
+        }
+
+        $contact = $request->session()->pull('bookverse_checkout_contact.'.$code, []);
+        if ($queued->status === 'accepted') {
+            return redirect()->route('checkout.invoice', $code);
+        }
+
+        if ($request->session()->get('bookverse_invoice_code') === $code) {
+            $request->session()->forget('bookverse_invoice_code');
+        }
+
+        return redirect()->route('checkout')->withInput($contact)
+            ->withErrors(json_decode($queued->errors, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    private function currentCheckoutRequest(Request $request): ?stdClass
+    {
+        $code = $request->session()->get('bookverse_invoice_code');
+
+        return is_string($code) ? CheckoutQueue::find($code, $request->user()->getKey()) : null;
+    }
+
+    private function ownedCheckoutRequest(Request $request, string $code): stdClass
+    {
+        $queued = CheckoutQueue::find($code, $request->user()->getKey());
+        abort_unless($queued, 404);
+
+        return $queued;
     }
 
     public function showInvoice(Request $request, string $code)

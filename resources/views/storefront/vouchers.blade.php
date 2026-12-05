@@ -26,6 +26,9 @@
                             <article class="flex flex-col items-start rounded-xl border border-[#f0e7eb] bg-white p-5">
                                 <x-icon name="tag" class="mb-3 h-6 w-6 text-[#d92768]" />
                                 <h3 class="mb-3 font-bold">{{ $voucher->voucher_name }}</h3>
+                                @if (filled($voucher->description))
+                                    <p class="mb-3 whitespace-pre-line wrap-anywhere text-sm text-[#666574]">{{ $voucher->description }}</p>
+                                @endif
                                 @if ($voucher->minimum_order_amount > 0)
                                     <p class="mb-3 text-sm text-[#666574]">Đơn từ {{ number_format($voucher->minimum_order_amount, 0, ',', '.') }}đ</p>
                                 @endif
