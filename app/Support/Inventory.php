@@ -147,6 +147,19 @@ class Inventory
         $variants = self::variants()->whereIn('variant_id', $quantities->keys())
             ->orderBy('variant_id')->lockForUpdate()->get()->keyBy('variant_id');
 
+        foreach ($items as $item) {
+            if (! isset($item['checkout_unit_price'])) {
+                continue;
+            }
+
+            $variant = $variants->get(data_get($item, 'variant.variant_id'));
+            if ($variant && (float) $variant->sale_price !== (float) $item['checkout_unit_price']) {
+                throw ValidationException::withMessages([
+                    'price' => 'Giá sách đã thay đổi. Vui lòng xem lại giá mới và xác nhận lại đơn hàng.',
+                ]);
+            }
+        }
+
         $reservations = [];
         foreach ($quantities->sortKeys() as $variantId => $quantity) {
             $variant = $variants->get($variantId);

@@ -27,6 +27,7 @@ class CheckoutQueue
             'line_total' => $item['lineTotal'],
         ])->all();
         $stockItems = $summary['items']->map(fn ($item): array => [
+            'cart_item_id' => $item['cartItemId'] ?? null,
             'variant' => [
                 'variant_id' => $item['variant']->variant_id,
                 'book_id' => $item['variant']->book_id,
@@ -96,6 +97,11 @@ class CheckoutQueue
     private static function createOrder(stdClass $request): void
     {
         $payload = json_decode($request->payload, true, flags: JSON_THROW_ON_ERROR);
+        $stockItems = collect($payload['stock_items'])->map(fn (array $item, int $index): array => $item + [
+            'checkout_unit_price' => $payload['items'][$index]['unit_price'],
+        ]);
+        ShoppingCart::consume($request->customer_id, $stockItems);
+        VoucherCatalog::redeem($request->customer_id, $payload);
         $details = $payload['details'];
         $code = $request->order_code;
         $orderedAt = now();
@@ -124,7 +130,6 @@ class CheckoutQueue
             'payment_method' => $details['payment_method'] ?? 'bank_transfer',
         ]);
 
-        $stockItems = collect($payload['stock_items']);
         Inventory::reserve($code, $stockItems);
         DB::table('order_books')->insert($stockItems->pluck('variant.book_id')->unique()->map(fn ($bookId): array => [
             'order_code' => $code,

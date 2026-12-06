@@ -22,22 +22,39 @@ class VoucherController extends Controller
         return view('storefront.vouchers', [
             'ownedVouchers' => DB::table('vouchers')->whereIn('voucher_code', $claimed)->get()->keyBy('voucher_code'),
             'availableVouchers' => $available->except($claimed),
-            'usableCodes' => $available->keys(),
+            'usableCodes' => $user ? VoucherCatalog::usableBy($user->getKey())->pluck('voucher_code') : collect(),
         ]);
     }
 
     public function claim(Request $request, string $code): RedirectResponse
     {
-        VoucherCatalog::deactivateUnavailable();
-        $claimed = DB::transaction(function () use ($request, $code) {
-            $voucher = VoucherCatalog::available()->where('voucher_code', $code)->lockForUpdate()->first();
+        $claimed = DB::transaction(function () use ($request, $code): ?bool {
+            $voucher = VoucherCatalog::active()->where('voucher_code', $code)
+                ->where('requires_claim', true)->lockForUpdate()->first();
             abort_unless($voucher, 404);
 
-            return DB::table('user_vouchers')->insertOrIgnore([
+            $claim = [
                 'user_id' => $request->user()->getKey(),
                 'voucher_code' => $voucher->voucher_code,
-            ]);
-        });
+            ];
+            if (DB::table('user_vouchers')->where($claim)->lockForUpdate()->first()) {
+                return false;
+            }
+            if ($voucher->quantity !== null && (int) $voucher->quantity === 0) {
+                return null;
+            }
+
+            DB::table('user_vouchers')->insert($claim);
+            if ($voucher->quantity !== null) {
+                DB::table('vouchers')->where('voucher_code', $voucher->voucher_code)->decrement('quantity');
+            }
+
+            return true;
+        }, 3);
+
+        if ($claimed === null) {
+            return redirect()->route('vouchers.index')->withErrors(['voucher' => "Voucher {$code} đã hết lượt nhận."]);
+        }
 
         return redirect()->route('vouchers.index')->with(
             'success',

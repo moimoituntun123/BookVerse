@@ -7,6 +7,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ShoppingCart
 {
@@ -49,6 +50,41 @@ class ShoppingCart
                 $line->update(['quantity' => $quantity]);
             }
         });
+    }
+
+    public static function consume(int $customerId, Collection $items): void
+    {
+        $changedCart = self::write($customerId, function (int $cartId) use ($items): void {
+            foreach ($items as $item) {
+                $line = self::item($cartId, $item['variant']['variant_id']);
+                if (isset($item['cart_item_id'])) {
+                    $line->where('cart_item_id', $item['cart_item_id']);
+                }
+
+                $quantity = $item['quantity'];
+                $current = (clone $line)->lockForUpdate()->first(['quantity']);
+                if (! $current || $current->quantity < $quantity) {
+                    self::changedCart();
+                }
+
+                if ((int) $current->quantity === $quantity) {
+                    $line->delete();
+                } else {
+                    $line->decrement('quantity', $quantity);
+                }
+            }
+        });
+
+        if (! $changedCart) {
+            self::changedCart();
+        }
+    }
+
+    private static function changedCart(): never
+    {
+        throw ValidationException::withMessages([
+            'cart' => 'Giỏ hàng đã thay đổi. Vui lòng kiểm tra và chọn lại sản phẩm muốn đặt.',
+        ]);
     }
 
     public static function importSession(Request $request): void
@@ -135,9 +171,9 @@ class ShoppingCart
         }
     }
 
-    private static function write(int $customerId, Closure $mutate, bool $create = false): void
+    private static function write(int $customerId, Closure $mutate, bool $create = false): bool
     {
-        DB::transaction(function () use ($customerId, $mutate, $create): void {
+        return DB::transaction(function () use ($customerId, $mutate, $create): bool {
             DB::table('users')->where('user_id', $customerId)->lockForUpdate()->first(['user_id']);
             $carts = self::carts($customerId);
             $cartId = $carts->orderBy('cart_id')->value('cart_id');
@@ -155,6 +191,8 @@ class ShoppingCart
                 $mutate($cartId);
                 self::carts($customerId)->where('cart_id', $cartId)->update(['updated_at' => $now]);
             }
+
+            return $cartId !== null;
         }, 3);
     }
 }

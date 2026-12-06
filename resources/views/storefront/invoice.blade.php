@@ -67,7 +67,14 @@
                         @endif
                         <div class="flex justify-between gap-3"><dt>Nội dung</dt><dd class="break-all text-right font-semibold">{{ $invoice->invoice_code }}</dd></div>
                     </dl>
-                    <p class="mt-3 text-sm text-[#777482]">Hệ thống chưa tự xác nhận giao dịch ngân hàng.</p>
+                    @if ($invoice->payment_reported_at)
+                        <p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">Đã gửi thông báo chuyển khoản. Giao dịch đang chờ đối chiếu.</p>
+                    @elseif ($canReportBankTransfer)
+                        <form action="{{ route('checkout.payment.report', $invoice->invoice_code) }}" method="POST" class="mt-4">
+                            @csrf
+                            <button type="submit" class="button-pink w-full">Xác nhận đã thanh toán</button>
+                        </form>
+                    @endif
                 @elseif ((int) $invoice->total === 0)
                     <p class="mt-4 text-sm text-[#777482]">Hóa đơn này không cần chuyển khoản.</p>
                 @else

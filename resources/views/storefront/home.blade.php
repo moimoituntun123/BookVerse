@@ -92,8 +92,12 @@
     </section>
 
     <section id="ban-chay" class="container-site mt-6 rounded-xl bg-white p-5 sm:p-6">
-        <div class="mb-5 flex items-end justify-between gap-3"><div><span class="section-eyebrow">ĐƯỢC YÊU THÍCH</span><h2 class="section-title">Sách bán chạy</h2></div><span class="text-xs text-[#9c98a4]">Gợi ý dành cho bạn</span></div>
-        <div class="book-grid">@foreach($bestBooks as $book)<x-book-card :book="$book" />@endforeach</div>
+        <h2 class="section-title mb-5">Sách bán chạy</h2>
+        @if ($bestBooks->isEmpty())
+            <p class="text-sm text-[#777482]">Chưa có dữ liệu bán hàng.</p>
+        @else
+            <div class="book-grid">@foreach($bestBooks as $book)<x-book-card :book="$book" />@endforeach</div>
+        @endif
     </section>
 
     <section class="container-site mt-6 rounded-xl bg-white p-5 sm:p-6">

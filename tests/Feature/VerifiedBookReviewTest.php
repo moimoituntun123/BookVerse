@@ -33,7 +33,7 @@ it('requires the buyer to confirm receipt before rating a purchased title', func
     $this->patch(route('staff.fulfillment.update', $this->code), ['status' => 'pending'])->assertForbidden();
 
     $staff = User::factory()->create(['role' => 2, 'account_status' => 1]);
-    $this->actingAs($staff)->get(route('staff.fulfillment.index'))->assertOk()->assertSee($this->code);
+    $this->actingAs($staff)->get(route('staff.orders.index'))->assertOk()->assertSee($this->code);
     $this->patch(route('staff.fulfillment.update', $this->code), [
         'status' => 'pending', 'codes' => [$this->variantId => 'BV-DEMO-NHA-GIA-KIM'],
     ])->assertSessionHasNoErrors();

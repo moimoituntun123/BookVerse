@@ -242,12 +242,12 @@ it('protects reserved stock and records one movement each for shipment and retur
     $this->assertDatabaseCount('inventory_movements', 0);
 
     $fulfillment = route('staff.fulfillment.update', $order);
-    $this->get(route('staff.fulfillment.index'))->assertOk()->assertDontSee($sku)->assertSee('Nhà Giả Kim × 2');
+    $this->get(route('staff.orders.index'))->assertOk()->assertDontSee($sku)->assertSee('Nhà Giả Kim × 2');
     $variantId = DB::table('book_variants')->where('sku', $sku)->value('variant_id');
     $this->patch($fulfillment, ['status' => 'pending', 'codes' => [$variantId => $sku]])
-        ->assertRedirect(route('staff.fulfillment.index'))->assertSessionHasNoErrors();
+        ->assertRedirect(route('staff.orders.index'))->assertSessionHasNoErrors();
     foreach (['packed', 'packed'] as $status) {
-        $this->patch($fulfillment, ['status' => $status])->assertRedirect(route('staff.fulfillment.index'));
+        $this->patch($fulfillment, ['status' => $status])->assertRedirect(route('staff.orders.index'));
     }
     $this->assertDatabaseHas('orders', ['order_code' => $order, 'status' => 'shipping']);
     $this->assertDatabaseHas('book_variants', ['sku' => $sku, 'stock_on_hand' => 3, 'stock_reserved' => 0]);
@@ -256,8 +256,8 @@ it('protects reserved stock and records one movement each for shipment and retur
 
     $this->actingAs($customer)->patch(route('orders.receive', $order))->assertSessionHas('success');
     $this->post(route('orders.return', $order))->assertSessionHas('success');
-    $this->actingAs($staff)->patch($fulfillment, ['status' => 'return_requested'])->assertRedirect(route('staff.fulfillment.index'));
-    $this->patch($fulfillment, ['status' => 'return_requested'])->assertRedirect(route('staff.fulfillment.index'));
+    $this->actingAs($staff)->patch($fulfillment, ['status' => 'return_requested'])->assertRedirect(route('staff.orders.index'));
+    $this->patch($fulfillment, ['status' => 'return_requested'])->assertRedirect(route('staff.orders.index'));
 
     $this->assertDatabaseHas('orders', ['order_code' => $order, 'status' => 'returned']);
     $this->assertDatabaseHas('book_variants', ['sku' => $sku, 'stock_on_hand' => 5, 'stock_reserved' => 0]);

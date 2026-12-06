@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('shows database orders and their checkout payment methods in both staff order lists', function () {
+it('shows database orders and their checkout payment methods in the staff order overview', function () {
     $this->seed(BookCatalogSeeder::class);
     $staff = User::factory()->create(['role' => 2, 'account_status' => true, 'name' => 'Mai Đối Chiếu']);
     $handoverStaff = User::factory()->create(['role' => 2, 'account_status' => true, 'name' => 'Lan Bàn Giao']);
@@ -35,18 +35,17 @@ it('shows database orders and their checkout payment methods in both staff order
 
     $this->actingAs($staff)->get(route('staff.dashboard', ['view' => 'orders']))->assertRedirect(route('staff.orders.index'));
     $this->get(route('staff.orders.index'))->assertOk()
-        ->assertSee('Xử lý đơn hàng')->assertSee($completed)
+        ->assertSee('Tổng quan đơn hàng')->assertSee($completed)
+        ->assertSee('Lọc nhóm đơn hàng')->assertSee('Đã yêu cầu trả hàng')->assertSee('Đã hoàn')
+        ->assertDontSee('Lịch sử bán hàng')->assertDontSee('Giao và nhận lại hàng')
         ->assertSee('Nhân viên xác nhận')
         ->assertSee('Xem chi tiết đơn hàng')
         ->assertSee(route('staff.orders.show', $codes['cod']), false)
         ->assertSee($codes['bank_transfer'])->assertSee('Chuyển khoản bằng mã QR')
-        ->assertSee($codes['cod'])->assertSee('Thanh toán khi nhận hàng (COD)')
+        ->assertSee($codes['cod'])->assertSee('Thanh toán khi nhận hàng (COD)')->assertSee('Nhà Giả Kim')
         ->assertDontSee('VNPAY')->assertDontSee('MoMo');
-    $this->get(route('staff.fulfillment.index'))->assertOk()
-        ->assertSee('Phương thức thanh toán')->assertSee('Chuyển khoản bằng mã QR')
-        ->assertSee('Thanh toán khi nhận hàng (COD)')->assertSee('Nhà Giả Kim')
-        ->assertDontSee('BV-DEMO-NHA-GIA-KIM')
-        ->assertDontSee($completed);
+    $this->get(route('staff.fulfillment.index', ['status' => 'pending']))
+        ->assertRedirect(route('staff.orders.index', ['status' => 'pending']));
     $this->get(route('staff.orders.index', ['q' => 'Người nhận QR', 'status' => 'pending']))->assertOk()
         ->assertSee($codes['bank_transfer'])->assertDontSee($codes['cod']);
     $this->get(route('staff.orders.index', ['scope' => 'delivery']))->assertOk()
@@ -74,6 +73,35 @@ it('shows database orders and their checkout payment methods in both staff order
         'order_code' => $codes['cod'], 'status' => 'shipping', 'staff_id' => $handoverStaff->getKey(), 'confirmed_by_staff_id' => $staff->getKey(),
     ]);
     $this->get(route('staff.orders.index', ['q' => $codes['cod']]))->assertOk()->assertSee($staff->name);
+});
+
+it('offers quick counts and filters for orders ready to ship and canceled orders', function () {
+    $staff = User::factory()->create(['role' => 2, 'account_status' => true]);
+    $customer = User::factory()->create();
+    $codes = [];
+    foreach (['packed', 'canceled', 'shipping'] as $status) {
+        $codes[$status] = (string) Str::ulid();
+        DB::table('orders')->insert([
+            'order_code' => $codes[$status],
+            'customer_id' => $customer->getKey(),
+            'shipping_address' => 'BookVerse',
+            'subtotal' => 99000,
+            'shipping' => 0,
+            'discount' => 0,
+            'total' => 99000,
+            'status' => $status,
+        ]);
+    }
+
+    $ready = route('staff.orders.index', ['status' => 'packed']);
+    $canceled = route('staff.orders.index', ['status' => 'canceled']);
+    $overview = $this->actingAs($staff)->get(route('staff.orders.index'))->assertOk()
+        ->assertSee($ready, false)->assertSee($canceled, false);
+    expect($overview->viewData('quickCounts')->all())->toMatchArray(['packed' => 1, 'canceled' => 1]);
+    $this->get($ready)->assertOk()->assertSee($codes['packed'])
+        ->assertDontSee($codes['canceled'])->assertDontSee($codes['shipping']);
+    $this->get($canceled)->assertOk()->assertSee($codes['canceled'])
+        ->assertDontSee($codes['packed'])->assertDontSee($codes['shipping']);
 });
 
 it('requires a correct sku or an unambiguous isbn for each variant before marking an order packed', function (string $initialStatus) {

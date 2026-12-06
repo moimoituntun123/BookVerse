@@ -9,7 +9,7 @@
                 <p class="section-desc">{{ $labels[$order->status] ?? $order->status }}</p>
             </div>
             <div class="inline-actions">
-                <a class="btn" href="{{ route('staff.orders.index') }}">Danh sách đơn hàng</a>
+                <a class="btn" href="{{ route('staff.orders.index') }}">Tổng quan đơn hàng</a>
                 @if (! $requiresProductCheck && isset($transitions[$order->status]))
                     <form method="POST" action="{{ route('staff.fulfillment.update', $order->order_code) }}">
                         @csrf
@@ -26,6 +26,12 @@
             <div class="detail-cell"><dt>Số điện thoại</dt><dd>{{ $order->phone_number ?? '—' }}</dd></div>
             <div class="detail-cell"><dt>Địa chỉ giao</dt><dd>{{ $order->shipping_address }}</dd></div>
             <div class="detail-cell"><dt>Phương thức thanh toán</dt><dd>{{ $paymentLabels[$order->payment_method] ?? '—' }}</dd></div>
+            @if ($order->payment_reported_at)
+                <div class="detail-cell">
+                    <dt>Giao dịch ngân hàng</dt>
+                    <dd>Khách đã báo chuyển khoản, chờ đối chiếu.</dd>
+                </div>
+            @endif
             <div class="detail-cell"><dt>Nhân viên xác nhận</dt><dd>{{ $order->confirmed_by_staff_name ?? '—' }}</dd></div>
             @if (filled($order->note))
                 <div class="detail-cell"><dt>Ghi chú đặt hàng</dt><dd>{{ $order->note }}</dd></div>

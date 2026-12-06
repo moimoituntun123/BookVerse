@@ -62,6 +62,9 @@ Route::get('/thanh-toan/hoa-don/{code}', [BookVerseController::class, 'showInvoi
     ->whereUlid('code')
     ->name('checkout.invoice');
 
+Route::post('/thanh-toan/hoa-don/{code}/bao-chuyen-khoan', [BookVerseController::class, 'reportBankTransfer'])
+    ->middleware('auth')->whereUlid('code')->name('checkout.payment.report');
+
 Route::post('/thanh-toan/ap-dung-ma', [BookVerseController::class, 'applyCoupon'])
     ->name('checkout.coupon');
 

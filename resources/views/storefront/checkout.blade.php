@@ -11,12 +11,16 @@
     </nav>
 
     <h1 class="mb-6 text-[25px] font-extrabold tracking-tight sm:text-[29px]">Thanh toán đơn hàng</h1>
+    @error('price')
+        <p class="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $message }}</p>
+    @enderror
     @if ($errors->has('inventory'))
         <p class="mb-5 text-sm"><a class="font-semibold text-[#d92768] underline" href="{{ route('cart') }}">Quay lại giỏ hàng</a></p>
     @endif
 
     <form id="checkout-confirm" action="{{ route('checkout.confirm') }}" method="POST" novalidate class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         @csrf
+        <input type="hidden" name="price_quote" value="{{ $priceQuote }}">
         <div class="space-y-5">
             <div class="rounded-xl bg-white p-5 sm:p-6">
                 <h2 class="text-lg font-extrabold">Sản phẩm đã chọn</h2>
@@ -29,6 +33,9 @@
                                 <p class="line-clamp-2 text-sm font-bold">{{ $book['title'] }}</p>
                                 <p class="mt-1 text-xs text-[#93909d]">{{ $item['variant']->label }}</p>
                                 <p class="mt-2 text-xs text-[#777482]">Số lượng: {{ $item['quantity'] }}</p>
+                                @if ($item['cartPrice'] !== $book['price'])
+                                    <p class="mt-1 text-xs text-amber-800">Đơn giá đã đổi từ {{ number_format($item['cartPrice'], 0, ',', '.') }}đ thành {{ number_format($book['price'], 0, ',', '.') }}đ.</p>
+                                @endif
                                 @php $available = $item['variant']->stock_on_hand - $item['variant']->stock_reserved; @endphp
                                 @if ($available < $item['quantity'])
                                     <p class="mt-1 text-xs text-red-700">{{ $available ? 'Chỉ còn '.$available.' cuốn khả dụng.' : 'Phiên bản này đã hết hàng.' }}</p>

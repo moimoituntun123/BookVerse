@@ -33,21 +33,28 @@ class FulfillmentController extends Controller
     ];
 
     private const ORDER_SCOPES = [
-        'all' => ['Xử lý đơn hàng', null],
-        'counter' => ['Lịch sử bán hàng', ['completed']],
+        'all' => ['Tất cả nhóm đơn', null],
+        'counter' => ['Bán tại quầy', null],
+        'online' => ['Đặt trực tuyến', null],
         'delivery' => ['Đơn giao hàng', ['packed', 'shipping', 'completed']],
         'returns' => ['Hủy / hoàn hàng', ['canceled', 'return_requested', 'returned']],
     ];
 
-    public function index(Request $request): View
+    private const QUICK_ORDER_FILTERS = [
+        'packed' => 'Cần giao',
+        'canceled' => 'Đã hủy',
+    ];
+
+    public function index(Request $request): View|RedirectResponse
     {
         abort_unless(RolePermissions::allows((int) $request->user()->role, 'orders'), 403);
-        $fulfillment = $request->routeIs('staff.fulfillment.index');
+        if ($request->routeIs('staff.fulfillment.index')) {
+            return redirect()->route('staff.orders.index', $request->only(['scope', 'status', 'q', 'page']));
+        }
+
         $scope = $request->query('scope', 'all');
         $scope = is_string($scope) && isset(self::ORDER_SCOPES[$scope]) ? $scope : 'all';
-        [$title, $statuses] = $fulfillment
-            ? ['Giao và nhận lại hàng', array_keys(self::TRANSITIONS)]
-            : self::ORDER_SCOPES[$scope];
+        [, $statuses] = self::ORDER_SCOPES[$scope];
         $labels = DashboardOrderMetrics::STATUS_LABELS;
         $statusOptions = $statuses === null ? $labels : array_intersect_key($labels, array_flip($statuses));
         $status = $request->query('status');
@@ -56,7 +63,11 @@ class FulfillmentController extends Controller
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
 
         $query = StaffOrderHistory::query($request->user()->getKey());
-        if ($fulfillment || in_array($scope, ['delivery', 'returns'], true)) {
+        $quickCounts = (clone $query)->select('orders.status')->selectRaw('COUNT(*) as total')
+            ->whereIn('orders.status', array_keys(self::QUICK_ORDER_FILTERS))
+            ->groupBy('orders.status')->pluck('total', 'status');
+
+        if (in_array($scope, ['online', 'delivery', 'returns'], true)) {
             $query->whereNull('orders.pos_token');
         } elseif ($scope === 'counter') {
             $query->whereNotNull('orders.pos_token');
@@ -82,8 +93,8 @@ class FulfillmentController extends Controller
             });
         }
         $orders = $query->selectRaw('CASE WHEN orders.pos_token IS NOT NULL THEN checkout_invoices.items END AS sale_items')
-            ->orderBy('orders.ordered_at', $fulfillment ? 'asc' : 'desc')
-            ->orderBy('orders.order_code', $fulfillment ? 'asc' : 'desc')->simplePaginate(20)->withQueryString();
+            ->orderByDesc('orders.ordered_at')
+            ->orderByDesc('orders.order_code')->simplePaginate(20)->withQueryString();
         $itemsByOrder = $this->inventoryItems()
             ->whereIn('order_code', $orders->pluck('order_code'))
             ->orderBy('book_name')->get(['order_code', 'book_name', 'quantity'])->groupBy('order_code');
@@ -101,12 +112,13 @@ class FulfillmentController extends Controller
             'itemsByOrder' => $itemsByOrder,
             'labels' => $labels,
             'paymentLabels' => self::PAYMENT_LABELS,
-            'title' => $title,
-            'listRoute' => $fulfillment ? 'staff.fulfillment.index' : 'staff.orders.index',
-            'scope' => $fulfillment ? 'all' : $scope,
+            'scope' => $scope,
+            'scopeOptions' => array_map(fn (array $definition): string => $definition[0], self::ORDER_SCOPES),
             'search' => $search,
             'statusFilter' => $status,
             'statusOptions' => $statusOptions,
+            'quickFilters' => self::QUICK_ORDER_FILTERS,
+            'quickCounts' => $quickCounts,
         ]);
     }
 
@@ -187,7 +199,7 @@ class FulfillmentController extends Controller
         $redirect = match ($data['return_to'] ?? null) {
             'orders' => redirect()->route('staff.orders.index', ['scope' => $data['scope'] ?? 'all']),
             'detail' => redirect()->route('staff.orders.show', $code),
-            default => redirect()->route('staff.fulfillment.index'),
+            default => redirect()->route('staff.orders.index'),
         };
 
         $notice = $updated

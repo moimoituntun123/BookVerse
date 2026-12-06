@@ -11,7 +11,6 @@
 @php
     $canManageCatalog = \App\Support\RolePermissions::allows((int) auth()->user()->role, 'catalog');
     $canHandleOrders ??= \App\Support\RolePermissions::allows((int) auth()->user()->role, 'orders');
-    $orderScope = request()->query('scope', 'all');
 @endphp
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
@@ -60,11 +59,7 @@
       @if ($canHandleOrders)
         <div class="nav-caption" style="margin-top:24px">VẬN HÀNH ĐƠN HÀNG</div>
         <a class="nav-item {{ request()->routeIs('staff.pos.create') ? 'active' : '' }}" href="{{ route('staff.pos.create') }}"><svg><use href="#i-plus"/></svg> Tạo đơn hàng</a>
-        <a class="nav-item {{ request()->routeIs('staff.pos.invoice') || (request()->routeIs('staff.orders.index') && $orderScope === 'counter') ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'counter']) }}"><svg><use href="#i-file"/></svg> Lịch sử bán hàng</a>
-        <a class="nav-item {{ request()->routeIs('staff.orders.*') && ! in_array($orderScope, ['counter', 'delivery', 'returns'], true) ? 'active' : '' }}" href="{{ route('staff.orders.index') }}"><svg><use href="#i-orders"/></svg> Xử lý đơn hàng @isset($overviewData)<span class="nav-count">{{ $overviewData['pendingCount'] }}</span>@endisset</a>
-        <a class="nav-item {{ request()->routeIs('staff.fulfillment.*') ? 'active' : '' }}" href="{{ route('staff.fulfillment.index') }}"><svg><use href="#i-truck"/></svg> Giao và nhận lại hàng</a>
-        <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'delivery' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'delivery']) }}"><svg><use href="#i-truck"/></svg> Đơn giao hàng</a>
-        <a class="nav-item {{ request()->routeIs('staff.orders.index') && $orderScope === 'returns' ? 'active' : '' }}" href="{{ route('staff.orders.index', ['scope' => 'returns']) }}"><svg><use href="#i-return"/></svg> Hủy / hoàn hàng</a>
+        <a class="nav-item {{ request()->routeIs('staff.orders.*', 'staff.pos.invoice') ? 'active' : '' }}" href="{{ route('staff.orders.index') }}"><svg><use href="#i-orders"/></svg> Tổng quan đơn hàng @isset($overviewData)<span class="nav-count">{{ $overviewData['pendingCount'] }}</span>@endisset</a>
       @endif
     </nav>
     <div class="sidebar-bottom"><div class="sidebar-footer">BookVerse • Giao diện nhân viên</div></div>

@@ -70,7 +70,7 @@ it('lists previously saved counter sales and opens their invoices only for the s
     $invoice = route('staff.pos.invoice', $code);
 
     $this->actingAs($staff)->get($history)->assertOk()
-        ->assertSee('Lịch sử bán hàng')->assertSee('Sách bán tại quầy × 1')->assertSee('Tiền mặt tại quầy')
+        ->assertSee('Tổng quan đơn hàng')->assertSee('Sách bán tại quầy × 1')->assertSee('Tiền mặt tại quầy')
         ->assertSee('Hoàn thành')->assertSee($invoice, false);
     $this->get(route('staff.orders.index'))->assertOk()->assertSee($invoice, false);
     $this->get(route('staff.dashboard'))->assertOk()->assertSee($invoice, false);

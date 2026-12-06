@@ -13,12 +13,15 @@
         <a href="{{ route('books.show', $book['slug']) }}" class="line-clamp-2 min-h-[40px] text-[13px] font-semibold leading-5 text-[#34323d] hover:text-[#d92768] sm:text-sm">{{ $book['title'] }}</a>
         <p class="mt-1 truncate text-xs text-[#92909d]">{{ $book['author'] }}</p>
         <x-book-rating :book="$book" />
-        <p class="mt-3 text-xs font-semibold {{ $book['stock_available'] > 0 ? 'text-green-700' : 'text-red-700' }}">
-            @if ($book['stock_available'] > 0)
-                Còn {{ number_format($book['stock_available'], 0, ',', '.') }} cuốn
-            @else
-                Hết hàng
-            @endif
+        <p class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+            <span class="font-semibold {{ $book['stock_available'] > 0 ? 'text-green-700' : 'text-red-700' }}">
+                @if ($book['stock_available'] > 0)
+                    Còn {{ number_format($book['stock_available'], 0, ',', '.') }} cuốn
+                @else
+                    Hết hàng
+                @endif
+            </span>
+            <span class="text-[#777482]">Đã bán {{ number_format($book['sold_quantity'] ?? 0, 0, ',', '.') }} cuốn</span>
         </p>
         <div class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="text-base font-extrabold text-[#e23560]">{{ number_format($book['price'], 0, ',', '.') }}đ</span><span class="text-xs text-[#aaa7b1] line-through">{{ number_format($book['original_price'], 0, ',', '.') }}đ</span></div>
         <form action="{{ route('cart.add', $book['slug']) }}" method="POST" class="mt-3">@csrf<input type="hidden" name="quantity" value="1"><button type="submit" class="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#ec6193] bg-white px-2 py-2 text-[12px] font-bold text-[#df3271] transition hover:bg-[#e43b79] hover:text-white"><x-icon name="cart" class="h-4 w-4" /> Thêm vào giỏ</button></form>

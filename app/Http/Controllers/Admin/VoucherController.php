@@ -15,6 +15,10 @@ class VoucherController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validateVoucher($request);
+        if (! ($data['requires_claim'] ?? true) && (int) ($data['quantity'] ?? -1) === 0) {
+            $data['status'] = 0;
+        }
+
         DB::transaction(function () use ($request, $data): void {
             DB::table('vouchers')->insert($data);
             AdminActivity::record($request->user()->getKey(), 'Tạo voucher '.$data['voucher_code']);
@@ -30,6 +34,12 @@ class VoucherController extends Controller
 
         $data = $this->validateVoucher($request, updating: true);
         DB::transaction(function () use ($request, $query, $data, $code): void {
+            $voucher = (clone $query)->lockForUpdate()->first();
+            abort_unless($voucher, 404);
+            $quantity = array_key_exists('quantity', $data) ? $data['quantity'] : $voucher->quantity;
+            if (! ($data['requires_claim'] ?? $voucher->requires_claim) && $quantity !== null && (int) $quantity === 0) {
+                $data['status'] = 0;
+            }
             $query->update($data);
             AdminActivity::record($request->user()->getKey(), 'Cập nhật voucher '.$code);
         });
@@ -46,7 +56,8 @@ class VoucherController extends Controller
         DB::transaction(function () use ($request, $query, $data, $code): void {
             if ($data['status']) {
                 $changed = (clone $query)->where('status', 0)
-                    ->where(fn ($query) => $query->whereNull('quantity')->orWhere('quantity', '>', 0))
+                    ->where(fn ($query) => $query->where('requires_claim', true)
+                        ->orWhereNull('quantity')->orWhere('quantity', '>', 0))
                     ->where(fn ($query) => $query->whereNull('end_date')->orWhere('end_date', '>=', VoucherCatalog::today()))
                     ->update(['status' => 1]);
             } else {
@@ -70,7 +81,7 @@ class VoucherController extends Controller
             $voucher = (clone $query)->lockForUpdate()->firstOrFail();
             $today = VoucherCatalog::today();
             $expired = $voucher->end_date !== null && $voucher->end_date < $today;
-            $depleted = $voucher->quantity !== null && (int) $voucher->quantity === 0;
+            $depleted = ! $voucher->requires_claim && $voucher->quantity !== null && (int) $voucher->quantity === 0;
 
             abort_unless($expired || $depleted, 409, 'Voucher này không cần khôi phục.');
 
@@ -113,13 +124,13 @@ class VoucherController extends Controller
             'maximum_discount' => ['present', 'nullable', 'numeric', 'between:0,9999999999.99', 'decimal:0,2'],
             'start_date' => ['present', 'nullable', 'date_format:Y-m-d'],
             'end_date' => ['present', 'nullable', 'date_format:Y-m-d', Rule::when($request->filled('start_date'), 'after_or_equal:start_date')],
-            'quantity' => ['present', 'nullable', 'integer', 'between:0,4294967295'],
+            'quantity' => [$updating ? 'sometimes' : 'present', 'nullable', 'integer', 'between:0,4294967295'],
+            'requires_claim' => ['sometimes', 'boolean'],
             'status' => [$updating ? 'required' : 'sometimes', 'boolean'],
         ]);
 
         $expired = $data['end_date'] !== null && $data['end_date'] < VoucherCatalog::today();
-        $depleted = $data['quantity'] !== null && (int) $data['quantity'] === 0;
-        $data['status'] = (int) (! $expired && ! $depleted && ($data['status'] ?? true));
+        $data['status'] = (int) (! $expired && ($data['status'] ?? true));
 
         return $data;
     }

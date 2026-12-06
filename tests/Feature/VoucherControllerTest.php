@@ -9,7 +9,7 @@ uses(RefreshDatabase::class);
 it('deactivates depleted and expired vouchers while keeping the end date inclusive', function () {
     $this->travelTo(now('Asia/Ho_Chi_Minh')->setDate(2026, 11, 29)->setTime(23, 59));
     DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['end_date' => '2026-11-29']);
-    DB::table('vouchers')->where('voucher_code', 'FREESHIP')->update(['quantity' => 0]);
+    DB::table('vouchers')->where('voucher_code', 'FREESHIP')->update(['quantity' => 0, 'requires_claim' => false]);
 
     $this->artisan('vouchers:deactivate-unavailable')->assertSuccessful();
     $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'status' => 1]);
@@ -84,7 +84,7 @@ it('restores an ended voucher only after its unavailable conditions are correcte
     $this->travelTo(now('Asia/Ho_Chi_Minh')->setDate(2026, 12, 5));
     $admin = User::factory()->create(['role' => 3, 'account_status' => true]);
     DB::table('vouchers')->where('voucher_code', 'BOOK10')->update([
-        'start_date' => null, 'end_date' => $endDate, 'quantity' => $quantity, 'status' => 0,
+        'start_date' => null, 'end_date' => $endDate, 'quantity' => $quantity, 'status' => 0, 'requires_claim' => false,
     ]);
     $url = route('admin.vouchers.restore', 'BOOK10');
 
@@ -104,11 +104,17 @@ it('restores an ended voucher only after its unavailable conditions are correcte
 ]);
 
 it('lets visitors open the voucher page and requires login to claim', function () {
+    DB::table('vouchers')->where('voucher_code', 'FREESHIP')->update(['requires_claim' => false]);
     $this->get(route('home'))->assertOk()->assertSee('href="'.route('vouchers.index').'"', false);
 
     $this->get(route('vouchers.index'))->assertOk()
-        ->assertSee('Voucher có thể nhận')
+        ->assertSee('Voucher ưu đãi')
+        ->assertSee('Voucher của tôi')
+        ->assertDontSee('Voucher có thể nhận')
+        ->assertDontSee('Voucher công khai')
         ->assertSee('BOOK10')
+        ->assertSee('FREESHIP')
+        ->assertSee('Nhập mã trực tiếp khi thanh toán.')
         ->assertSee('Đăng nhập để nhận');
 
     $this->post(route('vouchers.claim', 'BOOK10'))->assertRedirect(route('login'));
@@ -145,4 +151,24 @@ it('rejects a voucher code outside the current catalog', function () {
         ->assertNotFound();
 
     $this->assertDatabaseCount('user_vouchers', 0);
+});
+
+it('allocates each voucher claim slot to one account and keeps it active for the owners', function () {
+    DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['quantity' => 2]);
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $third = User::factory()->create();
+    $claimUrl = route('vouchers.claim', 'BOOK10');
+
+    $this->actingAs($first)->post($claimUrl)->assertRedirect(route('vouchers.index'));
+    $this->post($claimUrl)->assertSessionHas('success', 'Bạn đã sở hữu voucher BOOK10.');
+    $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'quantity' => 1, 'status' => 1]);
+
+    $this->actingAs($second)->post($claimUrl)->assertRedirect(route('vouchers.index'));
+    $this->post($claimUrl)->assertSessionHas('success', 'Bạn đã sở hữu voucher BOOK10.');
+    $this->actingAs($third)->post($claimUrl)->assertRedirect(route('vouchers.index'))->assertSessionHasErrors('voucher');
+    $this->get(route('vouchers.index'))->assertOk()->assertDontSee($claimUrl);
+    $this->assertDatabaseCount('user_vouchers', 2);
+    $this->artisan('vouchers:deactivate-unavailable')->assertSuccessful();
+    $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'quantity' => 0, 'status' => 1]);
 });

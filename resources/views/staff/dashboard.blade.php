@@ -27,7 +27,7 @@
             <section class="surface surface-pad">
                 <div class="section-header">
                     <h2 class="section-title">Đơn hàng cần xử lý</h2>
-                    <a class="subtle-link" href="{{ route('staff.orders.index') }}">Xử lý đơn hàng</a>
+                    <a class="subtle-link" href="{{ route('staff.orders.index') }}">Tổng quan đơn hàng</a>
                 </div>
                 <div class="table-scroll">
                     <table class="data-table">

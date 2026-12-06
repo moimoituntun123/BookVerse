@@ -9,6 +9,69 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(BookCatalogSeeder::class);
+    DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['requires_claim' => false]);
+});
+
+it('requires confirmation of the new price and removes only quantities purchased', function () {
+    $this->actingAs(User::factory()->create());
+    $book = DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM');
+    $book->update(['stock_on_hand' => 3]);
+    $variantId = $book->value('variant_id');
+    $otherVariantId = DB::table('book_variants')->where('sku', 'BV-DEMO-BAN-DO-BAU-TROI')->value('variant_id');
+
+    $this->post(route('cart.add', 'nha-gia-kim'), ['quantity' => 2])->assertRedirect(route('cart'));
+    $this->post(route('cart.add', 'ban-do-bau-troi'), ['quantity' => 1])->assertRedirect(route('cart'));
+    $this->post(route('checkout.start'), ['selected' => ['nha-gia-kim~'.$variantId => 1]])
+        ->assertRedirect(route('checkout'));
+    $quote = $this->get(route('checkout'))->assertOk()->assertSee('99.000đ')->viewData('priceQuote');
+
+    $details = ['name' => 'Nguyễn Văn An', 'phone_number' => '0912345678', 'address' => '12 Nguyễn Huệ'];
+    $book->update(['sale_price' => 110000]);
+    $this->post(route('checkout.confirm'), $details + ['price_quote' => $quote])
+        ->assertRedirect(route('checkout'))->assertSessionHasErrors([
+            'price' => 'Giá sách hoặc sản phẩm đã chọn đã thay đổi. Vui lòng xem lại và xác nhận lại đơn hàng.',
+        ]);
+    $this->assertDatabaseCount('orders', 0);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $variantId, 'quantity' => 2, 'unit_price' => 99000]);
+
+    $newQuote = $this->get(route('checkout'))->assertOk()
+        ->assertSee('Đơn giá đã đổi từ 99.000đ thành 110.000đ.')->viewData('priceQuote');
+    $response = $this->post(route('checkout.confirm'), $details + ['price_quote' => $newQuote]);
+    $code = DB::table('orders')->sole()->order_code;
+    $response->assertRedirect(route('checkout.invoice', $code))->assertSessionMissing('bookverse_checkout');
+    $this->assertDatabaseHas('checkout_invoices', ['invoice_code' => $code, 'subtotal' => 110000, 'total' => 140000]);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $variantId, 'quantity' => 1]);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $otherVariantId, 'quantity' => 1]);
+
+    $this->post(route('checkout.confirm'), $details + ['price_quote' => $newQuote])
+        ->assertRedirect(route('checkout.invoice', $code));
+    $this->assertDatabaseCount('orders', 1);
+    $this->assertDatabaseHas('cart_items', ['variant_id' => $variantId, 'quantity' => 1]);
+});
+
+it('requires a claim and allows the owner to order when all claim slots have been allocated', function () {
+    DB::table('vouchers')->where('voucher_code', 'BOOK10')->update(['requires_claim' => true, 'quantity' => 1]);
+    DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->update(['stock_on_hand' => 1]);
+    $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ]);
+
+    $this->get(route('checkout'))->assertOk()->assertDontSee('value="BOOK10"', false);
+    $this->from(route('checkout'))->post(route('checkout.coupon'), ['coupon' => 'BOOK10'])
+        ->assertRedirect(route('checkout'))->assertSessionHasErrors('coupon');
+    $this->post(route('vouchers.claim', 'BOOK10'))->assertRedirect(route('vouchers.index'));
+    $this->post(route('checkout.coupon'), ['coupon' => 'BOOK10'])
+        ->assertSessionHas('bookverse_coupon', 'BOOK10');
+    $this->post(route('checkout.confirm'), [
+        'name' => 'Nguyễn Văn An',
+        'phone_number' => '0912345678',
+        'address' => '12 Nguyễn Huệ',
+    ])->assertRedirect(route('checkout.invoice', DB::table('checkout_invoices')->sole()->invoice_code));
+    $this->assertDatabaseHas('checkout_invoices', ['voucher_code' => 'BOOK10', 'discount' => 9900]);
+    $this->assertDatabaseCount('cart_items', 0);
+    $this->assertDatabaseHas('vouchers', ['voucher_code' => 'BOOK10', 'quantity' => 0, 'status' => 1]);
+    $this->get(route('vouchers.index'))->assertOk()->assertSee('Hiện không thể sử dụng mã này.');
 });
 
 it('saves an automatic quantity update for guests and signed-in customers', function (bool $signedIn) {
@@ -300,6 +363,34 @@ it('shows field errors when checkout contact details are incomplete', function (
     $this->assertDatabaseCount('checkout_invoices', 0);
 });
 
+it('validates the shipping phone number before queuing the order', function (string $phone, bool $valid) {
+    DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->update(['stock_on_hand' => 1]);
+    $this->actingAs(User::factory()->create())->withSession([
+        'bookverse_cart' => ['nha-gia-kim' => 1],
+        'bookverse_checkout' => ['nha-gia-kim' => 1],
+    ]);
+
+    $response = $this->from(route('checkout'))->post(route('checkout.confirm'), [
+        'name' => 'Nguyễn Văn An',
+        'phone_number' => $phone,
+        'address' => '12 Nguyễn Huệ',
+    ]);
+
+    if ($valid) {
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('checkout_invoices', ['phone_number' => $phone]);
+    } else {
+        $response->assertRedirect(route('checkout'))->assertSessionHasErrors('phone_number');
+        $this->assertDatabaseCount('checkout_requests', 0);
+        $this->assertDatabaseCount('orders', 0);
+    }
+})->with([
+    'letters' => ['invalid-phone', false],
+    'too short' => ['09123', false],
+    'misplaced plus' => ['09+12345678', false],
+    'international format' => ['+84 912 345 678', true],
+]);
+
 it('creates an invoice with the chosen payment method and shows VietQR only for bank transfer', function (string $method) {
     DB::table('book_variants')->where('sku', 'BV-DEMO-NHA-GIA-KIM')->update(['stock_on_hand' => 1]);
     $details = [
@@ -361,18 +452,39 @@ it('creates an invoice with the chosen payment method and shows VietQR only for 
         ->assertSee('12 Nguyễn Huệ')
         ->assertSee('119.100đ');
 
+    $reportUrl = route('checkout.payment.report', $invoice->invoice_code);
     if ($method === 'bank_transfer') {
-        $invoicePage->assertSee('https://img.vietqr.io/image/970422-0123456789-compact2.svg?amount=119100&amp;addInfo='.$invoice->invoice_code, false);
+        $invoicePage->assertSee('https://img.vietqr.io/image/970422-0123456789-compact2.svg?amount=119100&amp;addInfo='.$invoice->invoice_code, false)
+            ->assertSee('Xác nhận đã thanh toán');
+        $this->post($reportUrl)->assertRedirect(route('home'))
+            ->assertSessionHas('notice', 'Đang chờ xác nhận thanh toán.');
+        $order = DB::table('orders')->where('order_code', $invoice->invoice_code);
+        $reportedAt = $order->value('payment_reported_at');
+        expect($reportedAt)->not->toBeNull();
+        $this->travel(1)->minute();
+        $this->post($reportUrl)->assertRedirect(route('home'));
+        $this->assertDatabaseHas('orders', [
+            'order_code' => $invoice->invoice_code, 'status' => 'pending', 'payment_reported_at' => $reportedAt,
+        ]);
+        $this->get($url)->assertOk()->assertSee('Giao dịch đang chờ đối chiếu.')
+            ->assertDontSee('Xác nhận đã thanh toán');
+        $this->actingAs(User::factory()->create(['role' => 2, 'account_status' => true]))->get(route('staff.orders.index'))
+            ->assertOk()->assertSee('Giao dịch ngân hàng');
+        $this->get(route('staff.orders.show', $invoice->invoice_code))->assertOk()
+            ->assertSee('Khách đã báo chuyển khoản, chờ đối chiếu.');
+        $this->actingAs($customer);
     } else {
         $invoicePage->assertSee('Bạn thanh toán trực tiếp khi nhận hàng.')
             ->assertDontSee('img.vietqr.io')
-            ->assertDontSee('0123456789');
+            ->assertDontSee('0123456789')->assertDontSee('Xác nhận đã thanh toán');
+        $this->post($reportUrl)->assertNotFound();
     }
 
     $this->post(route('checkout.confirm'), $details)->assertRedirect($url);
     $this->assertDatabaseCount('checkout_invoices', 1);
     $this->assertDatabaseCount('orders', 1);
     $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+    $this->post($reportUrl)->assertNotFound();
 })->with(['bank_transfer', 'cod']);
 
 it('ignores a previously applied voucher after it is disabled', function () {
